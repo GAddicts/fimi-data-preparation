@@ -3,4 +3,5 @@
 kind: "query_filtering"
 name: ???  # letters, digits, _ and -; names the step in the checkpoint, in metadata/etl.json and, for a step that writes files, its folder
 enabled: true
+keep_output: false  # true: the table after this step stays in the run directory, under snapshots/, unless the step is the last, whose table is messages.parquet; false: the next checkpoint replaces it
 query: ???  # pandas expression over the columns, true for the messages kept, such as `source != "vk.com" or channel_url in ["vk.com/a"]`

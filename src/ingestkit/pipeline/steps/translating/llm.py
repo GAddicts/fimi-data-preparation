@@ -14,6 +14,7 @@ from nuikit.errors import ConfigError, DataError
 
 from ingestkit.pipeline import tables
 from ingestkit.pipeline.steps.base import (
+    KEEP_OUTPUT_DESCRIPTION,
     Step,
     StepConfig,
     StepContext,
@@ -38,6 +39,8 @@ _PROMPT_PREFIX = "Translate the following text.\n\nTEXT: "
 class LLMTranslatingConfig(StepConfig):
     """Settings of the `llm_translating` step."""
 
+    # Slow, and the last table whose translations are as the model gave them.
+    keep_output: bool = Field(default=True, description=KEEP_OUTPUT_DESCRIPTION)
     text_column: str = "text"
     output_column: str = Field(
         default="translated_text",

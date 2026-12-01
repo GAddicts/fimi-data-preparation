@@ -2,6 +2,7 @@
 
 import pandas as pd
 import pytest
+from attrs import asdict
 
 from nuikit.errors import ConfigError
 
@@ -51,6 +52,19 @@ def test_the_final_checkpoint_names_the_output_and_leaves_no_other_table(tmp_pat
     assert saved is not None
     assert saved.table == "messages.parquet"
     assert list((tmp_path / "checkpoints").iterdir()) == []
+
+
+def test_a_snapshot_is_the_checkpoint_table_and_outlives_the_next_checkpoint(tmp_path):
+    kept = StepRecord(**{**asdict(_record("a")), "snapshot": "snapshots/01_a.parquet"})
+
+    checkpoint.save(tmp_path, [kept], TABLE)
+    saved = checkpoint.read(tmp_path)
+    checkpoint.save(tmp_path, [kept, _record("b")], TABLE)
+
+    assert saved is not None
+    assert saved.table == "snapshots/01_a.parquet"
+    assert (tmp_path / "snapshots" / "01_a.parquet").is_file()
+    assert checkpoint.snapshot_name(1, "a") == "snapshots/01_a.parquet"
 
 
 def test_a_directory_without_a_checkpoint_reads_as_none(tmp_path):

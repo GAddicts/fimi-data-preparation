@@ -15,6 +15,7 @@ lazy import pandas as pd
 lazy from sentence_transformers import SentenceTransformer
 
 from ingestkit.pipeline.steps.base import (
+    KEEP_OUTPUT_DESCRIPTION,
     Step,
     StepConfig,
     StepContext,
@@ -32,6 +33,8 @@ _ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "ingestkit.chunks")
 class SemanticChunkingConfig(StepConfig):
     """Settings of the `semantic_chunking` step."""
 
+    # Slow, and the last table whose texts are as they were written.
+    keep_output: bool = Field(default=True, description=KEEP_OUTPUT_DESCRIPTION)
     text_column: str = "text"
     id_column: str = Field(
         default="id", description="column that identifies a message before the split"

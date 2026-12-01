@@ -17,6 +17,12 @@ from nuikit.registry import Configurable, ConfigurableFactory, KindConfig
 from ingestkit.llm import LLMClient
 
 CONFIG_GROUP = "steps"
+# Shared with the step configs that change the default of `keep_output`.
+KEEP_OUTPUT_DESCRIPTION = (
+    "true: the table after this step stays in the run directory, under snapshots/, "
+    "unless the step is the last, whose table is messages.parquet; false: the next "
+    "checkpoint replaces it"
+)
 
 
 @frozen
@@ -46,6 +52,7 @@ class StepConfig(KindConfig, ABC):
         "in metadata/etl.json and, for a step that writes files, its folder",
     )
     enabled: bool = True
+    keep_output: bool = Field(default=False, description=KEEP_OUTPUT_DESCRIPTION)
 
 
 @define

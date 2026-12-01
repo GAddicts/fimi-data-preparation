@@ -14,6 +14,8 @@ from ingestkit.pipeline import tables
 
 FILE_NAME = "checkpoint.json"
 _TABLES_DIR = "checkpoints"
+SNAPSHOTS_DIR = "snapshots"
+INPUT_SNAPSHOT = f"{SNAPSHOTS_DIR}/00_input.parquet"
 OUTPUT_NAME = "messages.parquet"
 
 
@@ -29,6 +31,8 @@ class StepRecord:
     duration_s: float
     # What the step itself reported; JSON values only.
     facts: dict[str, Any]
+    # File that keeps the table after the step, relative to the run directory.
+    snapshot: str | None = None
 
 
 @frozen
@@ -67,6 +71,11 @@ def count_finished(checkpoint: Checkpoint, configs: Sequence[dict[str, Any]]) ->
     return len(checkpoint.steps)
 
 
+def snapshot_name(index: int, step_name: str) -> str:
+    """Return where the table after step number `index`, from 1, is kept."""
+    return f"{SNAPSHOTS_DIR}/{index:02d}_{step_name}.parquet"
+
+
 def read(work_dir: Path) -> Checkpoint | None:
     """Return the checkpoint of `work_dir`; None when it has none."""
     path = work_dir / FILE_NAME
@@ -94,7 +103,8 @@ def save(
 
     The table is written first and the checkpoint switched to it after, so a run
     that dies in between resumes from the checkpoint before. Tables of earlier
-    checkpoints are removed last.
+    checkpoints are removed last, except the snapshots: the table of a step whose
+    record names a snapshot is written there and stays.
 
     Args:
         work_dir: directory of the run.
@@ -104,6 +114,8 @@ def save(
     """
     if final:
         name = OUTPUT_NAME
+    elif records[-1].snapshot:
+        name = records[-1].snapshot
     else:
         name = f"{_TABLES_DIR}/{len(records):02d}_{records[-1].name}.parquet"
     path = work_dir / name

@@ -97,7 +97,8 @@ A run that resumes (`resume_from=runs/<name>`) works in the directory of its che
 `runs/<run_name>/` still gets `config.yaml` and `run.json`. The finished steps must be the first of the configured
 ones, with the settings they ran with; anything else is refused before the run directory exists, as are missing
 packages (naming every extra at once), a missing input, and an LLM that does not answer a forced tool call. The LLM
-is only checked when a step that still has to run calls it. Only the table of the latest checkpoint is kept. The
+is only checked when a step that still has to run calls it. Only the table of the latest checkpoint is kept, except the tables of the steps that set `keep_output`
+(chunking and translation by default) and the copy of the input, which stay under `snapshots/`. The
 translation step saves its own batches in `steps/<name>/`, so a run that dies inside it asks again only for the
 texts that were not saved. A step that leaves no messages stops the run.
 

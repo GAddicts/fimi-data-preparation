@@ -38,6 +38,11 @@ to release tags. A cloud session loads no plugins; there AGENTS.md sends Claude 
    step how many rows went in and came out.
 4. Before committing: `make check`.
 
+Besides the output, a run keeps what the later steps overwrite, under `snapshots/`: the raw input
+(`00_input.parquet`) and the table after each slow step, chunking and translation by default (`keep_output` on any
+step). The chunk `id` and `message_id` are in every table from the chunking step on, so a cleaned row can be joined
+back to its text before cleaning or to its translation as the model gave it.
+
 A run that died continues after its last finished step: `uv run ingestkit-run resume_from=runs/baseline`, with the
 recipe and settings it started with. It writes into `runs/baseline/`; the new run directory only records the config.
 

@@ -47,6 +47,7 @@ def test_every_step_runs_in_order_and_the_output_and_metadata_are_written(
         "rows_out": 2,
         "duration_s": 0,
         "facts": {"added": "a"},
+        "snapshot": None,
     }
 
 
@@ -91,3 +92,42 @@ def test_a_pipeline_without_steps_writes_the_input_as_its_output(
     output = pipeline().execute(tmp_path / "run")
 
     assert pd.read_parquet(output)["id"].tolist() == [1, 2]
+
+
+def test_a_step_told_to_keep_its_output_leaves_a_snapshot_that_later_steps_keep(
+    tmp_path, pipeline
+):
+    work_dir = tmp_path / "run"
+
+    pipeline("a", "b", "c", a={"keep_output": True}).execute(work_dir)
+
+    kept = sorted(p.name for p in (work_dir / "snapshots").iterdir())
+    assert kept == ["01_a.parquet"]
+    assert list(pd.read_parquet(work_dir / "snapshots" / kept[0]).columns) == [
+        "id",
+        "a",
+    ]
+    assert list((work_dir / "checkpoints").iterdir()) == []
+
+
+def test_a_run_resumes_from_a_snapshot_and_keeps_it(tmp_path, pipeline, add_step):
+    work_dir = tmp_path / "run"
+    flags = {"a": {"keep_output": True}}
+    with pytest.raises(RuntimeError, match="boom"):
+        pipeline("a", "b", **flags, b={"fail": True}).execute(work_dir)
+    add_step.calls.clear()
+
+    pipeline("a", "b", **flags).execute(work_dir)
+
+    assert add_step.calls == ["b"]
+    assert (work_dir / "snapshots" / "01_a.parquet").is_file()
+
+
+def test_keep_input_copies_the_raw_messages_into_a_new_run(tmp_path, add_step):
+    step = add_step(add_step.Config(name="a"))
+    kept = Pipeline(steps=[step], input_path=tmp_path / "raw.parquet", keep_input=True)
+
+    kept.execute(tmp_path / "run")
+
+    copy = pd.read_parquet(tmp_path / "run" / "snapshots" / "00_input.parquet")
+    assert list(copy.columns) == ["id"]

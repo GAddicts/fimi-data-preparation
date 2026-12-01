@@ -30,6 +30,10 @@ def test_run_writes_its_config_the_prepared_messages_and_what_each_step_did(
     messages = pd.read_parquet(run_dir / "messages.parquet")
     metadata = json.loads((run_dir / "metadata" / "etl.json").read_text("utf-8"))
     assert (run_dir / "config.yaml").is_file()
+    assert sorted(p.name for p in (run_dir / "snapshots").iterdir()) == [
+        "00_input.parquet",
+        "09_chunks.parquet",
+    ]
     assert messages["text"].tolist() == [
         "Prices rose again in the capital this week, officials said.",
         "Harvest: The harvest was good this year,\nfarmers report",

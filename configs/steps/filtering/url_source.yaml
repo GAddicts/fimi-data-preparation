@@ -3,5 +3,6 @@
 kind: "url_source_filtering"
 name: ???  # letters, digits, _ and -; names the step in the checkpoint, in metadata/etl.json and, for a step that writes files, its folder
 enabled: true
+keep_output: false  # true: the table after this step stays in the run directory, under snapshots/, unless the step is the last, whose table is messages.parquet; false: the next checkpoint replaces it
 url_column: "url"
 source_column: "source"

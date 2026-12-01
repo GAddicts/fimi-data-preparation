@@ -28,6 +28,8 @@ class Pipeline:
 
     steps: Sequence[Step[Any]]
     input_path: Path
+    # True: a new run copies its input into the run directory.
+    keep_input: bool = False
     llm: LLMClient | None = None
 
     def execute(self, work_dir: Path) -> Path:
@@ -48,7 +50,7 @@ class Pipeline:
             with structlog.contextvars.bound_contextvars(step=step.name):
                 log.info("step_started", index=index, kind=step.kind)
                 try:
-                    record, table = self._run(step, table, work_dir)
+                    record, table = self._run(step, table, work_dir, index)
                 except Exception as e:
                     log.error("step_failed", index=index, error=str(e))
                     raise
@@ -77,13 +79,16 @@ class Pipeline:
         """Return the finished steps and their table, or none and the input."""
         saved = checkpoint.read(work_dir)
         if saved is None:
-            return [], tables.read(self.input_path)
+            table = tables.read(self.input_path)
+            if self.keep_input:
+                tables.write(table, work_dir / checkpoint.INPUT_SNAPSHOT)
+            return [], table
         configs = [step.config_json for step in self.steps]
         n_finished = checkpoint.count_finished(saved, configs)
         return list(saved.steps[:n_finished]), checkpoint.read_table(work_dir, saved)
 
     def _run(
-        self, step: Step[Any], table: pd.DataFrame, work_dir: Path
+        self, step: Step[Any], table: pd.DataFrame, work_dir: Path, index: int
     ) -> tuple[StepRecord, pd.DataFrame]:
         start_s = time.perf_counter()
         context = StepContext(work_dir=work_dir / "steps" / step.name, llm=self.llm)
@@ -103,6 +108,10 @@ class Pipeline:
             rows_out=len(after),
             duration_s=round(time.perf_counter() - start_s, 3),
             facts=dict(result.facts),
+            # The table after the last step is the output, which stays anyway.
+            snapshot=checkpoint.snapshot_name(index, step.name)
+            if step.config.keep_output and index < len(self.steps)
+            else None,
         )
         return record, after
 
@@ -117,6 +126,7 @@ def _write_metadata(work_dir: Path, records: Sequence[StepRecord]) -> None:
             "rows_out": record.rows_out,
             "duration_s": record.duration_s,
             "facts": record.facts,
+            "snapshot": record.snapshot,
         }
         for record in records
     }

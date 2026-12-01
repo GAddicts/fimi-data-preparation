@@ -27,6 +27,11 @@ class InputConfig(Schema):
         description="parquet file, folder of parquet files, or CSV file; "
         "not read when the run resumes"
     )
+    keep_copy: bool = Field(
+        default=True,
+        description="true: the run directory gets the raw messages as "
+        "snapshots/00_input.parquet",
+    )
 
 
 class PipelineConfig(Schema):
@@ -145,7 +150,12 @@ def build(
                 "LLM_MODEL_NAME and LLM_API_KEY in .env, or disable the step"
             )
         llm.check()
-    return Pipeline(steps=steps, input_path=input_config.path, llm=llm)
+    return Pipeline(
+        steps=steps,
+        input_path=input_config.path,
+        keep_input=input_config.keep_copy,
+        llm=llm,
+    )
 
 
 def _check_packages(steps: Sequence[Step[Any]]) -> None:
