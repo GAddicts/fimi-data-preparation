@@ -1,6 +1,8 @@
 # @package _global_
 # The news articles of data/articles_clean.parquet: one row per article, every column
-# kept.
+# kept. An example to copy: for other data, write project/<name>.yaml and select it with
+# `project=<name>`. A value that configs/run.yaml also sets is taken from there, so what
+# belongs to the data lives here only.
 input:
   path: ${oc.env:PROJECT_ROOT}/data/articles_clean.parquet
 

@@ -38,7 +38,7 @@ def test_a_long_message_is_cut_into_chunks_that_keep_its_words_in_every_run(
 ):
     monkeypatch.setattr(paths, "RUNS_DIR", tmp_path / "runs")
     raw = raw_messages
-    raw.loc[1, "fullText"] = LONG_TEXT
+    raw.loc[1, "text"] = LONG_TEXT
     raw.to_parquet(tmp_path / "raw.parquet", index=False)
 
     first, second = _run(tmp_path, "a"), _run(tmp_path, "b")

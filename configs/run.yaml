@@ -6,7 +6,7 @@ defaults:
   - defaults/run@_here_
   - recipe: default  # which steps run, and in what order
   - chunking: recursive  # how the `chunks` step splits texts
-  - project: semanticforce
+  - project: articles
   - hydra: default
   - _self_
 

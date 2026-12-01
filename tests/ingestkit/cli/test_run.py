@@ -44,7 +44,7 @@ def test_run_writes_its_config_the_prepared_messages_and_what_each_step_did(
     ]
     assert messages["channel_url"].tolist() == ["t.me/news_md", "t.me/agro"]
     assert messages["message_id"].tolist() == [2, 3]
-    assert messages["likes"].tolist() == [3, 0]
+    assert {"datetime", "source"} <= set(messages.columns)
     assert [metadata["steps"][name]["rows_out"] for name in metadata["steps"]] == [
         6, 5, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2,
     ]  # fmt: skip

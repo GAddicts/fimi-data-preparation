@@ -18,7 +18,7 @@ REQUIRED_VALUES = {"template": "{title}: {text}"}
 MIRRORS = [f for f in GENERATED if f.path.startswith("defaults/")]
 RECIPES = ["default"]
 CHUNKINGS = ["recursive", "semantic", "hierarchical"]
-PROJECTS = ["semanticforce", "articles"]
+PROJECTS = ["articles"]
 
 
 @pytest.mark.parametrize("mirror", MIRRORS, ids=lambda f: f.path)

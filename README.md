@@ -29,10 +29,10 @@ to release tags. A cloud session loads no plugins; there AGENTS.md sends Claude 
 
 ## Daily workflow
 
-1. Put the raw messages at `data/raw_data.parquet` (a parquet file, a folder of parquet files or a CSV file), or
-   point `input.path` at them; the project file names the default.
+1. Name your raw messages in a project file (`configs/project/`): a parquet file, a folder of parquet files or a
+   CSV file, and the names of its columns.
 2. Run: `uv run ingestkit-run`, overriding anything Hydra-style:
-   `uv run ingestkit-run chunking=semantic project=articles device=cuda run_name=baseline`.
+   `uv run ingestkit-run chunking=semantic device=cuda run_name=baseline`.
 3. Results land in `runs/<run_name>/`: the resolved `config.yaml` (secrets masked), `run.json` (git SHA, dirty flag,
    argv, start time), the prepared `messages.parquet`, `checkpoint.json` and `metadata/etl.json`, which says for each
    step how many rows went in and came out.
@@ -65,8 +65,8 @@ How the `chunks` step splits texts is a second choice, `chunking=<name>`:
 What each step kind does: [CONTRIBUTING.md](CONTRIBUTING.md#families).
 
 `make setup` installs every extra. What belongs to one data set is a third choice, `project=<name>`: the names of
-its columns, the columns to keep, its allowed and denied values, its input file. `semanticforce` (default) reads a
-SemanticForce export and `articles` the news articles of `data/articles_clean.parquet`; copy one for other data.
+its columns, the columns to keep, its allowed and denied values, its input file. The one shipped, `articles`, reads the
+news articles of `data/articles_clean.parquet`; copy it for other data.
 After chunking, `id` identifies a chunk and is the same in every run; `message_id` and `chunk_index` say where it
 came from.
 

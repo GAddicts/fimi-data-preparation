@@ -105,7 +105,7 @@ def context(tmp_path) -> StepContext:
 
 @pytest.fixture
 def raw_messages() -> pd.DataFrame:
-    """Return six raw messages with the column names of a SemanticForce export."""
+    """Return six raw messages with the column names of the articles project."""
     texts = [
         "Prices rose again in the capital this week, officials said.",
         "Prices rose again in the capital this week, officials said.",
@@ -124,13 +124,12 @@ def raw_messages() -> pd.DataFrame:
     ]
     return pd.DataFrame(
         {
-            "id": range(1, 7),
-            "fullText": texts,
+            "doc_id": range(1, 7),
+            "text": texts,
             "title": ["Prices", "Prices", "Harvest", "Empty", "Short", "Observers"],
             "url": urls,
-            "source": ["t.me"] * 6,
-            "groupName": ["News MD", "News MD", "Agro", "Agro", "Agro", "Fake"],
-            "pubTime": pd.Timestamp("2026-01-05", tz="UTC"),
+            "source_domain": ["t.me"] * 6,
+            "published_at": pd.Timestamp("2026-01-05", tz="UTC"),
             "language": ["english"] * 6,
             "likes": [3.0, 3.0, None, 1.0, 1.0, 2.0],
         }
