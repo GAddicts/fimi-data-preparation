@@ -1,7 +1,7 @@
 # ingestkit
 
 Modular preprocessing of raw messages for topic clustering: a pipeline of small steps that names the columns, cleans
-URLs and text, drops what a project does not want, splits long texts into chunks and, if asked, translates them.
+URLs and text, drops what a project does not want, splits long texts into chunks. Steps that translate or summarize with an LLM are there for a recipe of your own.
 Its output is the `messages.parquet` that the topic-modelling pipeline reads.
 
 How the code is built and how to change it: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -32,7 +32,7 @@ to release tags. A cloud session loads no plugins; there AGENTS.md sends Claude 
 1. Put the raw messages at `data/raw_data.parquet` (a parquet file, a folder of parquet files or a CSV file), or
    point `input.path` at them; the project file names the default.
 2. Run: `uv run ingestkit-run`, overriding anything Hydra-style:
-   `uv run ingestkit-run recipe=translated chunking=semantic device=cuda run_name=baseline`.
+   `uv run ingestkit-run chunking=semantic project=articles device=cuda run_name=baseline`.
 3. Results land in `runs/<run_name>/`: the resolved `config.yaml` (secrets masked), `run.json` (git SHA, dirty flag,
    argv, start time), the prepared `messages.parquet`, `checkpoint.json` and `metadata/etl.json`, which says for each
    step how many rows went in and came out.
@@ -48,13 +48,11 @@ recipe and settings it started with. It writes into `runs/baseline/`; the new ru
 
 ## Pipeline
 
-A run executes the steps of a recipe in order. Each step takes the messages table and hands on the next one.
-
-| recipe | steps |
-|---|---|
-| `default` | name the columns, drop messages without text, clean URLs, drop URL and source mismatches and URL duplicates, derive channels, apply the project's lists, select columns, chunk, prepend titles, collapse whitespace, remove noise, drop short texts |
-| `translated` | the same, with the title and the text translated to English apart and joined in `translated_text`, which is then cleaned; `title` and `text` keep the originals |
-| `summarized` | the same as `default`, with an LLM summary of each long message put before every one of its chunks |
+A run executes the steps of a recipe in order. Each step takes the messages table and hands on the next one. The
+one recipe shipped, `default`, is an example to copy: it names the columns, drops messages without text, cleans
+URLs, drops URL and source mismatches and URL duplicates, derives channels, applies the project's lists, selects
+columns, chunks, prepends titles, collapses whitespace, removes noise and drops short texts. It calls no LLM; a
+recipe of your own adds `translation_generative` or `summary_generative` steps where it needs them.
 
 How the `chunks` step splits texts is a second choice, `chunking=<name>`:
 
@@ -72,7 +70,7 @@ SemanticForce export and `articles` the news articles of `data/articles_clean.pa
 After chunking, `id` identifies a chunk and is the same in every run; `message_id` and `chunk_index` say where it
 came from.
 
-The `translated` and `summarized` recipes call a chat model through litellm, so the provider is part of
+The generative steps call a chat model through litellm, so the provider is part of
 `LLM_MODEL_NAME` in `.env`: `anthropic/<model>`, `gemini/<model>`, `openai/<model>`, or `openai/<model>` with
 `LLM_BASE_URL` for a self-hosted OpenAI-compatible server. The key is `LLM_API_KEY`, or the provider's own variable
 (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`). The model must support forced tool calls.

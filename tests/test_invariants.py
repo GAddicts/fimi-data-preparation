@@ -16,7 +16,7 @@ from ingestkit.pipeline.steps.base import StepFactory
 # Required settings that "placeholder" is not valid for, by their key in a mirror.
 REQUIRED_VALUES = {"template": "{title}: {text}"}
 MIRRORS = [f for f in GENERATED if f.path.startswith("defaults/")]
-RECIPES = ["default", "translated", "summarized"]
+RECIPES = ["default"]
 CHUNKINGS = ["recursive", "semantic", "hierarchical"]
 PROJECTS = ["semanticforce", "articles"]
 
@@ -88,17 +88,8 @@ def test_every_project_names_its_columns_and_its_input_file(project):
     assert (bool(columns.rename), config.input.path.is_absolute()) == (True, True)
 
 
-def test_the_translated_recipe_translates_the_title_apart_from_the_text():
-    steps: Any = _shipped("translated").pipeline.steps
-
-    assert (steps["title_translation"].output_column, steps["titles"].template) == (
-        "translated_title",
-        "{translated_title}: {translated_text}",
-    )
-
-
-def test_only_the_default_recipe_calls_no_llm():
-    assert [_shipped(name).pipeline.uses_llm for name in RECIPES] == [False, True, True]
+def test_the_default_recipe_calls_no_llm():
+    assert not _shipped("default").pipeline.uses_llm
 
 
 def test_import_layers_hold():

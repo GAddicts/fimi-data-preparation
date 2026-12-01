@@ -77,7 +77,7 @@ class GenerativeSummary(GenerativeStep[GenerativeSummaryConfig]):
             tool=_TOOL,
             answer_key="summary",
         )
-        # Empty, not missing: the step that prepends summaries then leaves the text.
+        # Empty, not missing: a template step with "{summary}" then leaves the text.
         column = texts.map(summaries.get).where(is_long).fillna("")
         facts = {
             "texts_to_summarize": len(unique),
