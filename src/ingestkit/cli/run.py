@@ -31,7 +31,9 @@ from ingestkit.pipeline import builder
 rootutils.setup_root(__file__, indicator=".project-root")
 
 # Libraries that log every HTTP request at info level.
-QUIET_LOGGERS = ("httpx", "urllib3", "LiteLLM")
+QUIET_LOGGERS = ("httpx", "urllib3")
+# Loggers of litellm, which warns about its own bookkeeping on every batch, twice.
+ERRORS_ONLY_LOGGERS = ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy")
 
 log = structlog.stdlib.get_logger()
 
@@ -41,9 +43,10 @@ log = structlog.stdlib.get_logger()
 def main(dict_cfg: DictConfig) -> None:
     cfg = MainConfig.from_hydra(dict_cfg)
     configure_logging(level=cfg.log_level, fmt=cfg.log_format)
-    structlog.contextvars.bind_contextvars(run=cfg.run_name)
     for name in QUIET_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
+    for name in ERRORS_ONLY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.ERROR)
     seeding.seed_everything(cfg.seed, deterministic=cfg.deterministic)
 
     # Built before the run directory exists: a step that cannot be built, a missing
@@ -57,5 +60,5 @@ def main(dict_cfg: DictConfig) -> None:
         cfg, name=cfg.run_name, runs_dir=paths.RUNS_DIR, repo=paths.ROOT
     )
     work_dir = cfg.resume_from or run_dir
-    log.info("run_started", run_dir=str(run_dir), work_dir=str(work_dir), seed=cfg.seed)
+    log.info("run_started", work_dir=str(work_dir), seed=cfg.seed)
     pipeline.execute(work_dir)

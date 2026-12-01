@@ -30,6 +30,17 @@ def test_read_answer_is_none_for_an_answer_without_words(answer):
     assert read_answer(answer, "summary") is None
 
 
+def test_read_answer_refuses_an_echo_of_the_request():
+    prompt = Prompt("s", "Translate.\n\nTEXT: privet mir")
+    echo, translation = {"t": " privet mir "}, {"t": "hello world"}
+
+    assert (
+        read_answer(echo, "t", prompt=prompt),
+        read_answer(translation, "t", prompt=prompt),
+        read_answer(echo, "t"),
+    ) == (None, "hello world", " privet mir ")
+
+
 def test_read_answer_returns_the_text_under_the_key():
     assert read_answer({"summary": "words", "other": "x"}, "summary") == "words"
 

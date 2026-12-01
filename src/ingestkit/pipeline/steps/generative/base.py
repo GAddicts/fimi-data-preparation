@@ -55,7 +55,8 @@ class GenerativeConfig(StepConfig, ABC):
         le=1,
         description="the step stops the run when a larger share of its distinct "
         "requests stays without an answer; requests an earlier run answered count "
-        "as answered",
+        "as answered, and an answer that repeats a passage of its request does not "
+        "count as one",
     )
 
     @field_validator("system_prompt")
@@ -73,12 +74,25 @@ class GenerativeConfig(StepConfig, ABC):
         return check_template(template, needs_column=True)
 
 
-def read_answer(answer: Mapping[str, Any] | None, key: str) -> str | None:
-    """Return the text the model gave under `key`; None unless it has words."""
+def read_answer(
+    answer: Mapping[str, Any] | None, key: str, *, prompt: Prompt | None = None
+) -> str | None:
+    """Return the text the model gave under `key`; None unless it is an answer.
+
+    An answer has words and is not a passage of the request: a model that hands a
+    text back as it got it has not translated or summarized it.
+
+    Args:
+        answer: the tool arguments the model gave; None: the request failed.
+        key: argument that holds the answer.
+        prompt: the request, to tell an echo of it; None: not checked.
+    """
     value = answer.get(key) if answer else None
-    if isinstance(value, str) and value.strip():
-        return value
-    return None
+    if not (isinstance(value, str) and value.strip()):
+        return None
+    if prompt is not None and value.strip() in prompt.user:
+        return None
+    return value
 
 
 def build_prompts(
@@ -167,7 +181,7 @@ class GenerativeStep[C: GenerativeConfig](Step[C], ABC):
             done = {
                 prompt: answer
                 for prompt, reply in zip(batch, replies, strict=True)
-                if (answer := read_answer(reply, answer_key)) is not None
+                if (answer := read_answer(reply, answer_key, prompt=prompt)) is not None
             }
             if done:
                 part = pd.DataFrame(

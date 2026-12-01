@@ -48,7 +48,7 @@ class Pipeline:
 
         for index, step in enumerate(self.steps[len(records) :], len(records) + 1):
             with structlog.contextvars.bound_contextvars(step=step.name):
-                log.info("step_started", index=index, kind=step.kind)
+                log.info("step_started", index=f"{index}/{len(self.steps)}")
                 try:
                     record, table = self._run(step, table, work_dir, index)
                 except Exception as e:
@@ -59,12 +59,11 @@ class Pipeline:
                     work_dir, records, table, final=index == len(self.steps)
                 )
                 _write_metadata(work_dir, records)
+                # Its facts are in metadata/etl.json: some are too long for a line.
                 log.info(
                     "step_finished",
-                    rows_in=record.rows_in,
-                    rows_out=record.rows_out,
+                    rows=f"{record.rows_in} -> {record.rows_out}",
                     duration_s=record.duration_s,
-                    facts=record.facts,
                 )
 
         output = work_dir / checkpoint.OUTPUT_NAME
