@@ -3,7 +3,7 @@
 Usage:
 
     ingestkit-run                              # configs/run.yaml
-    ingestkit-run pipeline/recipe=translated   # another recipe
+    ingestkit-run recipe=translated            # another recipe
     ingestkit-run resume_from=runs/baseline    # continue a run that died
 
 Writes runs/<run_name>/ with the resolved config and its provenance, the prepared

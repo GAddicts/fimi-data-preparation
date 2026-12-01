@@ -1,0 +1,13 @@
+# @package _global_
+# The news articles of data/articles_clean.parquet: one row per article, every column
+# kept.
+input:
+  path: ${oc.env:PROJECT_ROOT}/data/articles_clean.parquet
+
+pipeline:
+  steps:
+    columns:
+      rename:
+        doc_id: id
+        source_domain: source
+        published_at: datetime

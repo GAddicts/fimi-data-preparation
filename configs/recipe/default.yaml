@@ -1,9 +1,9 @@
 # @package pipeline
 # Default recipe: name the columns, clean the URLs, drop what a project does not want,
-# split long texts into chunks, then clean the text. No step calls an LLM. The `chunks`
-# step is defined by the pipeline/chunking group, which picks how texts are split.
+# split long texts into chunks, then clean the text. No step calls an LLM.
 # Each step starts from its mirror in configs/steps/; below are its name and what this
-# recipe changes. A project's own lists go under pipeline.steps.<key> in configs/run.yaml.
+# recipe changes. The `chunks` step comes from the chunking group, and a project file
+# fills in the column names and lists of its data under the same step keys.
 defaults:
   - /steps/normalizing/columns@steps.columns
   - /steps/filtering/missing_text@steps.missing_text
@@ -13,7 +13,7 @@ defaults:
   - /steps/normalizing/channels@steps.channels
   - /steps/filtering/values@steps.lists
   - /steps/normalizing/columns@steps.selected_columns
-  - /steps/normalizing/title@steps.titles
+  - /steps/normalizing/concat@steps.titles
   - /steps/normalizing/whitespace@steps.whitespace
   - /steps/normalizing/noise@steps.noise
   - /steps/filtering/length@steps.short_texts
@@ -22,15 +22,6 @@ defaults:
 steps:
   columns:
     name: columns
-    # Names of a SemanticForce export.
-    rename:
-      fullText: text
-      pubTime: datetime
-      groupName: group_name
-      authorName: author_name
-      authorProfileUrl: author_url
-      profileFollowers: followers
-      objectType: object_type
     required: [id, text, url, source]
 
   missing_text:
@@ -58,33 +49,15 @@ steps:
       - odnoklassniki.ru
 
   lists:
-    name: lists  # empty here: set allowed and denied for your project
+    name: lists  # empty here: a project sets allowed and denied
 
   selected_columns:
-    name: selected_columns
-    keep:
-      - id
-      - url
-      - title
-      - text
-      - channel_url
-      - channel_name
-      - group_name
-      - object_type
-      - source
-      - datetime
-      - language
-      - likes
-      - views
-      - shared
-      - comments
-      - dislikes
-      - engagement
-      - followers
-    integer_columns: [likes, views, shared, comments, dislikes, engagement, followers]
+    name: selected_columns  # keeps every column unless a project lists the ones to keep
 
   titles:
     name: titles
+    columns: [title, text]
+    output_column: text
 
   whitespace:
     name: whitespace

@@ -49,7 +49,7 @@ flowchart TD
 The pipeline is a list of steps, and each takes the messages table and returns the next one: a step never changes
 the table it was given. After every step the runner writes the table and `checkpoint.json`, which lists the finished
 steps with their settings, so a run that died continues after its last finished step (`resume_from`). Inside a step
-the deciding part is a plain function where there is one (`channel_url`, `chunk_spans`, `prepend_titles`,
+the deciding part is a plain function where there is one (`channel_url`, `chunk_spans`, `concat_texts`,
 `source_matches_url`, `split_text`, `split_levels`, `build_system_prompt`); the class around it reads the config and the table. Most steps touch no
 file: only the semantic chunking step loads a model and the generative steps call the LLM and save their batches, so the
 diagram colours `steps/` by those two. `checkpoint.py` decides which steps are finished (`count_finished`) beside the
@@ -109,8 +109,9 @@ configs/                  Hydra YAML; generated files say so in their first line
   run.yaml                entry config of ingestkit-run: picks groups, holds this repo's choices
   defaults/run.yaml       every MainConfig setting with its default (generated)
   steps/<category>/<step>.yaml   every setting of one step kind with its default (generated)
-  pipeline/recipe/        hand-written recipes: which steps, their names and order
-  pipeline/chunking/      hand-written: the kind and settings of the recipes' `chunks` step
+  recipe/                 hand-written recipes: which steps, their names and order
+  chunking/               hand-written: the kind and settings of the recipes' `chunks` step
+  project/                hand-written: the column names, lists and input of one data set
   hydra/default.yaml      a run gets no Hydra files; the app writes runs/
 src/ingestkit/
   cli/                    one module per console script: the composition roots
@@ -147,7 +148,7 @@ batches of LLM answers that are saved as they come.
 | `columns_normalizing` | renames columns, keeps the wanted ones, makes counts whole numbers | |
 | `urls_normalizing` | strips `http(s)://`, `www.` and per-source URL parts | |
 | `channels_normalizing` | adds `channel_url` and `channel_name` | |
-| `title_normalizing` | puts the title before the text unless it is already there | |
+| `concat_normalizing` | joins the texts of several columns into one, such as a title before its text | |
 | `whitespace_normalizing` | collapses runs of spaces and blank lines | |
 | `noise_normalizing` | removes URLs, emojis, hashtags, mentions, user ids, card and phone numbers | |
 | `missing_text_filtering` | drops messages without text | |
@@ -167,9 +168,10 @@ batches of LLM answers that are saved as they come.
 | to add | create | and |
 |---|---|---|
 | a step | `src/ingestkit/pipeline/steps/<category>/<name>.py`, kind `<name>_<category>`, with `extra` and `requires` if it needs an optional package | `make configs`; a new category also gets an `__init__.py` calling `import_submodules` and an import in `pipeline/steps/__init__.py` |
-| a way to chunk | a step in `pipeline/steps/chunking/` whose config extends `ChunkingConfig`, and `configs/pipeline/chunking/<name>.yaml` composing it as `steps.chunks` | select it with `pipeline/chunking=<name>`; add it to `CHUNKINGS` in `tests/test_invariants.py` |
+| a way to chunk | a step in `pipeline/steps/chunking/` whose config extends `ChunkingConfig`, and `configs/chunking/<name>.yaml` composing it as `steps.chunks` | select it with `chunking=<name>`; add it to `CHUNKINGS` in `tests/test_invariants.py` |
 | a step that calls the LLM | a step in `pipeline/steps/generative/` that extends `GenerativeStep` and calls `generate` | `make configs` |
-| a recipe | `configs/pipeline/recipe/<recipe>.yaml`, starting with `# @package pipeline` and composing `/steps/<category>/<step>@steps.<key>` | select it with `pipeline/recipe=<recipe>`; add it to `RECIPES` in `tests/test_invariants.py` |
+| a project | `configs/project/<name>.yaml`, starting with `# @package _global_`: values under `pipeline.steps.<key>` and `input` | select it with `project=<name>`; add it to `PROJECTS` in `tests/test_invariants.py` |
+| a recipe | `configs/recipe/<recipe>.yaml`, starting with `# @package pipeline` and composing `/steps/<category>/<step>@steps.<key>` | select it with `recipe=<recipe>`; add it to `RECIPES` in `tests/test_invariants.py` |
 | an optional dependency | an extra in `[project.optional-dependencies]`, added to `all` | a module-level `lazy import` in the step |
 | an entry config | a schema in `config.py` listed in `GENERATED` as `defaults/<command>.yaml`, and `configs/<command>.yaml` composing it | a `cli/<command>.py` and a console script |
 | a setting | a field with a default on the schema, described only if its name leaves something open (DOC-7) | `make configs` |

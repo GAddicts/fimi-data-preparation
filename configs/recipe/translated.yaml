@@ -1,0 +1,48 @@
+# @package pipeline
+# The default recipe with a translation to English. The title and the text of a chunk
+# are translated apart, each distinct one once, and joined after: `translated_text`
+# holds the translated title before the translated text and is what the two steps after
+# it clean and measure, while `title` and `text` keep the originals. Needs the LLM of
+# configs/run.yaml.
+defaults:
+  - default
+  - /steps/generative/translation@steps.title_translation
+  - /steps/generative/translation@steps.translation
+  - _self_
+
+steps:
+  title_translation:
+    name: title_translation
+    text_column: title
+    output_column: translated_title
+    keep_output: false  # the snapshot of `translation` holds this column too
+
+  translation:
+    name: translation
+
+  titles:
+    columns: [translated_title, translated_text]
+    output_column: translated_text
+
+  noise:
+    text_column: translated_text
+
+  short_texts:
+    text_column: translated_text
+
+execution_order:
+  - columns
+  - missing_text
+  - urls
+  - url_source
+  - url_duplicates
+  - channels
+  - lists
+  - selected_columns
+  - chunks
+  - whitespace
+  - title_translation
+  - translation
+  - titles
+  - noise
+  - short_texts

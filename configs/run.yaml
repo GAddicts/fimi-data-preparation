@@ -1,14 +1,14 @@
 # Entry config of `ingestkit-run`: values set below change every run of this repo.
-# Every setting with its default: defaults/run.yaml (generated).
+# Every setting with its default: defaults/run.yaml (generated). `pipeline`, which that
+# file leaves out, comes from the recipe and chunking groups; the project group adds
+# what one data set needs, its input file included.
 defaults:
   - defaults/run@_here_
-  - pipeline/recipe: default  # which steps run, and in what order
-  - pipeline/chunking: recursive  # how the `chunks` step splits texts
+  - recipe: default  # which steps run, and in what order
+  - chunking: recursive  # how the `chunks` step splits texts
+  - project: semanticforce
   - hydra: default
   - _self_
-
-input:
-  path: ${oc.env:PROJECT_ROOT}/data/raw_data.parquet
 
 llm:
   model: ${oc.env:LLM_MODEL_NAME,null}

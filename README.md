@@ -30,9 +30,9 @@ to release tags. A cloud session loads no plugins; there AGENTS.md sends Claude 
 ## Daily workflow
 
 1. Put the raw messages at `data/raw_data.parquet` (a parquet file, a folder of parquet files or a CSV file), or
-   point `input.path` at them.
+   point `input.path` at them; the project file names the default.
 2. Run: `uv run ingestkit-run`, overriding anything Hydra-style:
-   `uv run ingestkit-run pipeline/recipe=translated pipeline/chunking=semantic device=cuda run_name=baseline`.
+   `uv run ingestkit-run recipe=translated chunking=semantic device=cuda run_name=baseline`.
 3. Results land in `runs/<run_name>/`: the resolved `config.yaml` (secrets masked), `run.json` (git SHA, dirty flag,
    argv, start time), the prepared `messages.parquet`, `checkpoint.json` and `metadata/etl.json`, which says for each
    step how many rows went in and came out.
@@ -53,10 +53,10 @@ A run executes the steps of a recipe in order. Each step takes the messages tabl
 | recipe | steps |
 |---|---|
 | `default` | name the columns, drop messages without text, clean URLs, drop URL and source mismatches and URL duplicates, derive channels, apply the project's lists, select columns, chunk, prepend titles, collapse whitespace, remove noise, drop short texts |
-| `translated` | the same, with a translation to English before the noise step; `text` keeps the original and `translated_text` is cleaned |
+| `translated` | the same, with the title and the text translated to English apart and joined in `translated_text`, which is then cleaned; `title` and `text` keep the originals |
 | `summarized` | the same as `default`, with an LLM summary of each long message put before every one of its chunks |
 
-How the `chunks` step splits texts is a second choice, `pipeline/chunking`:
+How the `chunks` step splits texts is a second choice, `chunking=<name>`:
 
 | chunking | splits |
 |---|---|
@@ -66,10 +66,11 @@ How the `chunks` step splits texts is a second choice, `pipeline/chunking`:
 
 What each step kind does: [CONTRIBUTING.md](CONTRIBUTING.md#families).
 
-`make setup` installs every extra. The default recipe expects the column names of a SemanticForce export
-(`fullText`, `pubTime`, `groupName`, ...): for other data, change `pipeline.steps.columns.rename` in
-`configs/run.yaml`, where a project's lists (`pipeline.steps.lists.allowed.language`, ...) also go. After chunking,
-`id` identifies a chunk and is the same in every run; `message_id` and `chunk_index` say where it came from.
+`make setup` installs every extra. What belongs to one data set is a third choice, `project=<name>`: the names of
+its columns, the columns to keep, its allowed and denied values, its input file. `semanticforce` (default) reads a
+SemanticForce export and `articles` the news articles of `data/articles_clean.parquet`; copy one for other data.
+After chunking, `id` identifies a chunk and is the same in every run; `message_id` and `chunk_index` say where it
+came from.
 
 The `translated` and `summarized` recipes call a chat model through litellm, so the provider is part of
 `LLM_MODEL_NAME` in `.env`: `anthropic/<model>`, `gemini/<model>`, `openai/<model>`, or `openai/<model>` with
@@ -94,6 +95,7 @@ To change a value:
 |---|---|
 | one run | `key=value` on the command line; the run directory records it |
 | every run of this repo | `configs/run.yaml`, the entry config, below its `defaults:` list |
+| one data set (column names, kept columns, lists, input file) | `configs/project/<name>.yaml`, selected with `project=<name>` |
 | the default itself | the schema, then `make configs` |
 
 Secrets go in `.env`, never on the command line, reach configs as `${oc.env:NAME,null}` and are typed

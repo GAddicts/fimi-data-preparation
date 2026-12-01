@@ -1,0 +1,41 @@
+# @package _global_
+# A SemanticForce export: the names of its columns and the ones the pipeline keeps.
+# Copy it to project/<name>.yaml for your data, add its allowed and denied values under
+# `lists`, and select it with `project=<name>`. A value that configs/run.yaml also sets
+# is taken from there, so what belongs to the data lives here only.
+input:
+  path: ${oc.env:PROJECT_ROOT}/data/raw_data.parquet
+
+pipeline:
+  steps:
+    columns:
+      rename:
+        fullText: text
+        pubTime: datetime
+        groupName: group_name
+        authorName: author_name
+        authorProfileUrl: author_url
+        profileFollowers: followers
+        objectType: object_type
+
+    selected_columns:
+      keep:
+        - id
+        - url
+        - title
+        - text
+        - channel_url
+        - channel_name
+        - group_name
+        - object_type
+        - source
+        - datetime
+        - language
+        - likes
+        - views
+        - shared
+        - comments
+        - dislikes
+        - engagement
+        - followers
+      integer_columns: [likes, views, shared, comments, dislikes, engagement, followers]
