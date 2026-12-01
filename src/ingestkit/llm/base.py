@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
+from attrs import frozen
 from pydantic import Field, NonNegativeInt, PositiveInt, SecretStr, field_validator
 
 from nuikit.config import Schema
@@ -43,17 +44,24 @@ class LLMConfig(Schema):
         return None if value == "" else value
 
 
+@frozen
+class Prompt:
+    """One request to the model: what it is told, and what it is asked."""
+
+    system: str
+    user: str
+
+
 class LLMClient(Protocol):
     """Chat model that answers each prompt by calling one tool."""
 
     def call_tool(
-        self, prompts: Sequence[str], *, system_prompt: str, tool: Mapping[str, Any]
+        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
     ) -> list[dict[str, Any] | None]:
         """Return the tool arguments the model gave for each prompt, in order.
 
         Args:
-            prompts: user messages, one request each.
-            system_prompt: system message of every request.
+            prompts: one request each.
             tool: function definition in the OpenAI format: `name`, `description`
                 and `parameters`, a JSON schema.
 

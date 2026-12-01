@@ -43,8 +43,8 @@ def test_foreign_texts_are_translated_once_and_the_target_language_is_copied(
     assert result.table["text"].tolist() == TABLE["text"].tolist()
     assert len(llm.prompts) == 2
     assert result.facts == {
-        "texts_to_translate": 2,
-        "texts_failed": 0,
+        "rows_to_translate": 3,
+        "rows_failed": 0,
         "rows_in_target_language": 1,
     }
 

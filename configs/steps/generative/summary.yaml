@@ -5,9 +5,11 @@ name: ???  # letters, digits, _ and -; names the step in the checkpoint, in meta
 enabled: true
 keep_output: true  # true: the table after this step stays in the run directory, under snapshots/, unless the step is the last, whose table is messages.parquet; false: the next checkpoint replaces it
 text_column: "text"
-batch_size: 2000  # texts answered between two saves; a run that dies loses at most one batch
-max_failed_share: 0.05  # the step stops the run when a larger share of the distinct texts it sent to the model stays without an answer
+system_prompt: null  # replaces the step's own system prompt, and the settings that one is built from then do nothing; `{column}` is the row's value of that column, `{{` and `}}` are braces
+user_prompt: null  # what the model is asked about a row, in place of the step's own; it names at least one column as `{column}`, such as `Translate: {text}`; null: the step's own, which names text_column
+batch_size: 2000  # requests answered between two saves; a run that dies loses at most one batch
+max_failed_share: 0.05  # the step stops the run when a larger share of its distinct requests stays without an answer; requests an earlier run answered count as answered
 output_column: "summary"  # column that gets the summary; empty for a text that is too short or whose request failed
 min_chars: 1500  # a shorter text gets no summary
-max_words: 60  # length the prompt asks for; the model may exceed it
-language: null  # language of the summary, as the prompt names it; null: the language of the text
+max_words: 60  # length the step's own system prompt asks for; the model may exceed it
+language: null  # language of the summary, as the step's own system prompt names it; null: the language of the text

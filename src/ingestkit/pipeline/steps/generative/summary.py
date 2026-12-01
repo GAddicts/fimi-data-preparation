@@ -6,6 +6,7 @@ lazy import pandas as pd
 
 from ingestkit.pipeline.steps.base import StepContext, StepFactory, StepResult
 from ingestkit.pipeline.steps.generative.base import GenerativeConfig, GenerativeStep
+from ingestkit.pipeline.steps.templating import literal
 
 _TOOL = {
     "name": "return_summary",
@@ -16,7 +17,7 @@ _TOOL = {
         "required": ["summary"],
     },
 }
-_PROMPT_PREFIX = "Summarize the following text.\n\nTEXT: "
+_USER_PROMPT = "Summarize the following text.\n\nTEXT: {{{column}}}"
 
 
 class GenerativeSummaryConfig(GenerativeConfig):
@@ -31,12 +32,14 @@ class GenerativeSummaryConfig(GenerativeConfig):
         default=1500, description="a shorter text gets no summary"
     )
     max_words: PositiveInt = Field(
-        default=60, description="length the prompt asks for; the model may exceed it"
+        default=60,
+        description="length the step's own system prompt asks for; the model may "
+        "exceed it",
     )
     language: str | None = Field(
         default=None,
-        description="language of the summary, as the prompt names it; null: the "
-        "language of the text",
+        description="language of the summary, as the step's own system prompt "
+        "names it; null: the language of the text",
     )
 
 
@@ -67,20 +70,25 @@ class GenerativeSummary(GenerativeStep[GenerativeSummaryConfig]):
         self.check_columns(table, [config.text_column])
         texts = table[config.text_column].astype(str)
         is_long = texts.str.len() >= config.min_chars
-        unique = list(dict.fromkeys(texts[is_long]))
-
-        summaries = self.generate(
-            unique,
+        answers = self.generate(
+            table,
             context,
-            system_prompt=build_system_prompt(config.max_words, config.language),
-            prompt_prefix=_PROMPT_PREFIX,
+            rows=is_long.tolist(),
+            # The step's own instruction is text, not a template: its braces stay.
+            system_prompt=literal(
+                build_system_prompt(config.max_words, config.language)
+            ),
+            user_prompt=_USER_PROMPT.format(column=config.text_column),
             tool=_TOOL,
             answer_key="summary",
         )
         # Empty, not missing: a template step with "{summary}" then leaves the text.
-        column = texts.map(summaries.get).where(is_long).fillna("")
-        facts = {
-            "texts_to_summarize": len(unique),
-            "texts_failed": len(unique) - len(summaries),
-        }
-        return StepResult(table.assign(**{config.output_column: column}), facts=facts)
+        summaries = ["" if answer is None else answer for answer in answers]
+        n_failed = sum(
+            asked and answer is None
+            for asked, answer in zip(is_long, answers, strict=True)
+        )
+        facts = {"rows_to_summarize": int(is_long.sum()), "rows_failed": n_failed}
+        return StepResult(
+            table.assign(**{config.output_column: summaries}), facts=facts
+        )

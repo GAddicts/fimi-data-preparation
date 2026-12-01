@@ -1,8 +1,6 @@
 """`template_normalizing` step: writes a column from a template over other columns."""
 
-import math
 from collections.abc import Mapping, Sequence
-from string import Formatter
 
 from attrs import define
 from pydantic import Field, field_validator
@@ -17,6 +15,11 @@ from ingestkit.pipeline.steps.base import (
     StepFactory,
     StepResult,
     column,
+)
+from ingestkit.pipeline.steps.templating import (
+    as_text,
+    check_template,
+    template_columns,
 )
 
 
@@ -52,48 +55,7 @@ class TemplateNormalizingConfig(StepConfig):
     @field_validator("template")
     @classmethod
     def _names_plain_columns(cls, template: str) -> str:
-        try:
-            names = template_columns(template)
-        except ValueError as e:
-            raise ValueError(
-                f"template cannot be read: {e}; write a field as {{column}} and a lone "
-                "brace as {{ or }}"
-            ) from e
-        if not names:
-            raise ValueError(
-                "template names no column; put one in braces, such as {text}"
-            )
-        return template
-
-
-def template_columns(template: str) -> list[str]:
-    """Return the columns `template` names, each once, in the order it names them.
-
-    Raises:
-        ValueError: a brace is not closed, or a field is not a plain column name,
-            such as `{}`, `{text!r}`, `{text:>10}` or `{row.text}`.
-    """
-    names: list[str] = []
-    for _, name, spec, conversion in Formatter().parse(template):
-        if name is None:
-            continue
-        if not name.isidentifier() or spec or conversion:
-            written = name + (f"!{conversion}" if conversion else "")
-            written += f":{spec}" if spec else ""
-            raise ValueError(f"field {{{written}}} is not a plain column name")
-        if name not in names:
-            names.append(name)
-    return names
-
-
-def _as_text(value: object) -> str:
-    """Return `value` as text; a missing value, as pandas marks one, is empty."""
-    is_missing = (
-        value is None
-        or value is pd.NA
-        or (isinstance(value, float) and math.isnan(value))
-    )
-    return "" if is_missing else str(value)
+        return check_template(template, needs_column=True)
 
 
 def fill_template(
@@ -120,7 +82,7 @@ def fill_template(
     """
     filled: list[str] = []
     for index, kept in enumerate(current):
-        texts = {name: _as_text(of_column[index]) for name, of_column in values.items()}
+        texts = {name: as_text(of_column[index]) for name, of_column in values.items()}
         # An empty value is in every text: it says nothing about being contained.
         others = [text for name, text in texts.items() if name != contained_in and text]
         keeps = (
@@ -133,7 +95,7 @@ def fill_template(
             )
         )
         if keeps:
-            filled.append(_as_text(kept))
+            filled.append(as_text(kept))
         else:
             filled.append(template.format(**texts))
     return filled
@@ -174,8 +136,7 @@ class TemplateNormalizing(Step[TemplateNormalizingConfig]):
             contained_in=config.output_column if checks_contained else None,
         )
         n_filled = sum(
-            text != _as_text(before)
-            for text, before in zip(texts, current, strict=True)
+            text != as_text(before) for text, before in zip(texts, current, strict=True)
         )
         return StepResult(
             table.assign(**{config.output_column: texts}), facts={"filled": n_filled}

@@ -119,7 +119,7 @@ src/ingestkit/
   pipeline/               everything a run is made of
     builder.py            PipelineConfig, InputConfig and build(), which turns them into a checked Pipeline
     runner.py             Pipeline: runs the steps in order, saves after each
-    steps/                base.py (Step, StepConfig, StepFactory), then one folder per category of step
+    steps/                base.py (Step, StepConfig, StepFactory), templating.py, then one folder per category of step
     checkpoint.py         finished steps and the table they left
     tables.py             reads the input, writes parquet without torn files
   llm/                    LLMClient protocol and LLMConfig (base.py), the litellm client
@@ -141,7 +141,8 @@ One family, the steps: `StepFactory` in `pipeline/steps/base.py`. A kind lives i
 Deviations). Each category's `__init__.py` imports its modules, so importing `ingestkit.pipeline.steps` registers
 every kind. A step is built from its config alone and gets the rest as arguments of `process`. `chunking/base.py`
 and `generative/base.py` hold what the kinds of their category share: the settings, the table of chunks, and the
-batches of LLM answers that are saved as they come.
+batches of LLM answers that are saved as they come. `templating.py` reads and fills the `{column}` templates of the
+template step and of the generative steps' prompts.
 
 | step kind | does | extra |
 |---|---|---|
@@ -169,7 +170,7 @@ batches of LLM answers that are saved as they come.
 |---|---|---|
 | a step | `src/ingestkit/pipeline/steps/<category>/<name>.py`, kind `<name>_<category>`, with `extra` and `requires` if it needs an optional package | `make configs`; a new category also gets an `__init__.py` calling `import_submodules` and an import in `pipeline/steps/__init__.py` |
 | a way to chunk | a step in `pipeline/steps/chunking/` whose config extends `ChunkingConfig`, and `configs/chunking/<name>.yaml` composing it as `steps.chunks` | select it with `chunking=<name>`; add it to `CHUNKINGS` in `tests/test_invariants.py` |
-| a step that calls the LLM | a step in `pipeline/steps/generative/` that extends `GenerativeStep` and calls `generate` | `make configs` |
+| a step that calls the LLM | a step in `pipeline/steps/generative/` that extends `GenerativeStep` and calls `generate` with its own two prompt templates, which the config's `system_prompt` and `user_prompt` replace | `make configs` |
 | a project | `configs/project/<name>.yaml`, starting with `# @package _global_`: values under `pipeline.steps.<key>` and `input` | select it with `project=<name>`; add it to `PROJECTS` in `tests/test_invariants.py` |
 | a recipe | `configs/recipe/<recipe>.yaml`, starting with `# @package pipeline` and composing `/steps/<category>/<step>@steps.<key>` | select it with `recipe=<recipe>`; add it to `RECIPES` in `tests/test_invariants.py` |
 | an optional dependency | an extra in `[project.optional-dependencies]`, added to `all` | a module-level `lazy import` in the step |

@@ -12,7 +12,7 @@ from attrs import define, field
 
 from nuikit.errors import ConfigError
 
-from ingestkit.llm.base import LLMConfig
+from ingestkit.llm.base import LLMConfig, Prompt
 
 log = structlog.stdlib.get_logger()
 
@@ -65,26 +65,22 @@ class LiteLLMClient:
             )
 
     def call_tool(
-        self, prompts: Sequence[str], *, system_prompt: str, tool: Mapping[str, Any]
+        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
     ) -> list[dict[str, Any] | None]:
-        return _run(self._call_all(prompts, system_prompt=system_prompt, tool=tool))
+        return _run(self._call_all(prompts, tool=tool))
 
     async def _call_all(
-        self, prompts: Sequence[str], *, system_prompt: str, tool: Mapping[str, Any]
+        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
     ) -> list[dict[str, Any] | None]:
         limit = asyncio.Semaphore(self.max_concurrent_requests)
-        calls = (
-            self._call(prompt, limit=limit, system_prompt=system_prompt, tool=tool)
-            for prompt in prompts
-        )
+        calls = (self._call(prompt, limit=limit, tool=tool) for prompt in prompts)
         return list(await asyncio.gather(*calls))
 
     async def _call(
         self,
-        prompt: str,
+        prompt: Prompt,
         *,
         limit: asyncio.Semaphore,
-        system_prompt: str,
         tool: Mapping[str, Any],
     ) -> dict[str, Any] | None:
         import litellm
@@ -92,8 +88,8 @@ class LiteLLMClient:
         async with limit:
             try:
                 response = await self._request(
-                    prompt,
-                    system_prompt=system_prompt,
+                    prompt.user,
+                    system_prompt=prompt.system,
                     tool=tool,
                     max_retries=self.max_retries,
                 )

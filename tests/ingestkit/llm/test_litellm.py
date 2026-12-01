@@ -11,7 +11,7 @@ from pydantic import SecretStr
 
 from nuikit.errors import ConfigError
 
-from ingestkit.llm import LLMConfig
+from ingestkit.llm import LLMConfig, Prompt
 from ingestkit.llm.litellm import LiteLLMClient, from_config
 
 TOOL = {"name": "return_label", "parameters": {"type": "object"}}
@@ -57,7 +57,7 @@ def _client(answers, **settings):
 def test_call_tool_returns_the_arguments_of_each_prompt_in_order():
     client, complete = _client({"a": '{"label": 1}', "b": {"label": 2}}, api_key="k")
 
-    answers = client.call_tool(["a", "b"], system_prompt="sys", tool=TOOL)
+    answers = client.call_tool([Prompt("sys", "a"), Prompt("sys", "b")], tool=TOOL)
 
     assert answers == [{"label": 1}, {"label": 2}]
     request = complete.requests[0]
@@ -72,14 +72,17 @@ def test_call_tool_returns_the_arguments_of_each_prompt_in_order():
 def test_an_answer_that_is_not_a_tool_call_with_an_object_is_none(arguments):
     client, _ = _client({"a": arguments})
 
-    assert client.call_tool(["a"], system_prompt="s", tool=TOOL) == [None]
+    assert client.call_tool([Prompt("s", "a")], tool=TOOL) == [None]
 
 
 def test_a_failed_request_is_none_and_the_others_still_answer():
     error = litellm.exceptions.RateLimitError("slow down", "anthropic", "m")
     client, _ = _client({"a": error, "b": "{}"})
 
-    assert client.call_tool(["a", "b"], system_prompt="s", tool=TOOL) == [None, {}]
+    assert client.call_tool([Prompt("s", "a"), Prompt("s", "b")], tool=TOOL) == [
+        None,
+        {},
+    ]
 
 
 def test_a_refused_key_is_a_config_error():
@@ -87,7 +90,7 @@ def test_a_refused_key_is_a_config_error():
     client, _ = _client({"a": error})
 
     with pytest.raises(ConfigError, match="refused the key"):
-        client.call_tool(["a"], system_prompt="s", tool=TOOL)
+        client.call_tool([Prompt("s", "a")], tool=TOOL)
 
 
 def test_no_more_requests_run_at_once_than_the_limit():
@@ -95,7 +98,7 @@ def test_no_more_requests_run_at_once_than_the_limit():
         {str(i): "{}" for i in range(9)}, max_concurrent_requests=2
     )
 
-    client.call_tool([str(i) for i in range(9)], system_prompt="s", tool=TOOL)
+    client.call_tool([Prompt("s", str(i)) for i in range(9)], tool=TOOL)
 
     assert complete.most_running == 2
 

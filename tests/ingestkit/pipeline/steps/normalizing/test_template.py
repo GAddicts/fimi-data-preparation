@@ -7,10 +7,7 @@ from pydantic import ValidationError
 from nuikit.errors import ConfigError
 
 from ingestkit.pipeline.steps.base import StepFactory
-from ingestkit.pipeline.steps.normalizing.template import (
-    fill_template,
-    template_columns,
-)
+from ingestkit.pipeline.steps.normalizing.template import fill_template
 
 
 def _step(**settings):
@@ -31,18 +28,6 @@ def _fill(template, values, **options):
     options.setdefault("current", ["kept"] * n_rows)
     options.setdefault("skip", [False] * n_rows)
     return fill_template(template, values, **options)
-
-
-def test_template_columns_are_the_named_fields_once_each_in_order():
-    assert template_columns("{b} {a}: {b} {{not a field}}") == ["b", "a"]
-
-
-@pytest.mark.parametrize(
-    "template", ["{}", "{text!r}", "{text:>9}", "{row.text}", "{a"]
-)
-def test_a_field_that_is_not_a_plain_column_name_is_refused(template):
-    with pytest.raises(ValueError, match=r"plain column name|expected|Single"):
-        template_columns(template)
 
 
 def test_a_row_with_an_empty_or_missing_value_keeps_its_text_unless_told_otherwise():

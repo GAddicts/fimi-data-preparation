@@ -8,6 +8,7 @@ lazy import pandas as pd
 
 from ingestkit.pipeline.steps.base import StepContext, StepFactory, StepResult
 from ingestkit.pipeline.steps.generative.base import GenerativeConfig, GenerativeStep
+from ingestkit.pipeline.steps.templating import literal
 
 _TOOL = {
     "name": "return_translation",
@@ -18,7 +19,7 @@ _TOOL = {
         "required": ["translation"],
     },
 }
-_PROMPT_PREFIX = "Translate the following text.\n\nTEXT: "
+_USER_PROMPT = "Translate the following text.\n\nTEXT: {{{column}}}"
 
 
 class GenerativeTranslationConfig(GenerativeConfig):
@@ -30,7 +31,8 @@ class GenerativeTranslationConfig(GenerativeConfig):
         "whose request failed, is copied there as it is",
     )
     target_language: str = Field(
-        default="English", description="as the prompt names it"
+        default="English",
+        description="as the step's own system prompt names it",
     )
     language_column: str | None = Field(
         default="language",
@@ -39,12 +41,12 @@ class GenerativeTranslationConfig(GenerativeConfig):
     skip_languages: list[str] = Field(
         default=["english", "en"],
         description="lowercase values of language_column whose texts need no "
-        "translation",
+        "translation; set it with target_language, which does not change it",
     )
     glossary: dict[str, str] = Field(
         default={},
         description="abbreviation in the source texts to its translation, which "
-        "the model must use",
+        "the step's own system prompt tells the model to use",
     )
 
 
@@ -90,20 +92,29 @@ class GenerativeTranslation(GenerativeStep[GenerativeTranslationConfig]):
             foreign = ~languages.isin(config.skip_languages)
         else:
             foreign = pd.Series(data=True, index=table.index)
-        unique = list(dict.fromkeys(texts[foreign]))
+        own_system_prompt = build_system_prompt(config.target_language, config.glossary)
 
-        translations = self.generate(
-            unique,
+        answers = self.generate(
+            table,
             context,
-            system_prompt=build_system_prompt(config.target_language, config.glossary),
-            prompt_prefix=_PROMPT_PREFIX,
+            rows=foreign.tolist(),
+            # The step's own instruction is text, not a template: its braces stay.
+            system_prompt=literal(own_system_prompt),
+            user_prompt=_USER_PROMPT.format(column=config.text_column),
             tool=_TOOL,
             answer_key="translation",
         )
-        translated = texts.where(~foreign, texts.map(translations.get)).fillna(texts)
+        translated = [
+            text if answer is None else answer
+            for text, answer in zip(texts, answers, strict=True)
+        ]
+        n_failed = sum(
+            asked and answer is None
+            for asked, answer in zip(foreign, answers, strict=True)
+        )
         facts = {
-            "texts_to_translate": len(unique),
-            "texts_failed": len(unique) - len(translations),
+            "rows_to_translate": int(foreign.sum()),
+            "rows_failed": n_failed,
             "rows_in_target_language": int((~foreign).sum()),
         }
         return StepResult(

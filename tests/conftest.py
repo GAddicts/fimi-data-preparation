@@ -10,6 +10,7 @@ import pytest
 import rootutils
 from attrs import define, field
 
+from ingestkit.llm import Prompt
 from ingestkit.pipeline.steps.base import Step, StepConfig, StepContext, StepResult
 
 # Sets PROJECT_ROOT, which configs/run.yaml reads, for tests that compose configs.
@@ -29,11 +30,11 @@ class FakeLLM:
         self.checks += 1
 
     def call_tool(
-        self, prompts: Sequence[str], *, system_prompt: str, tool: Mapping[str, Any]
+        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
     ) -> list[dict[str, Any] | None]:
-        self.prompts += prompts
-        self.system_prompts.append(system_prompt)
-        texts = [prompt.rpartition("TEXT: ")[2] for prompt in prompts]
+        self.prompts += [prompt.user for prompt in prompts]
+        self.system_prompts += [prompt.system for prompt in prompts]
+        texts = [prompt.user.rpartition("TEXT: ")[2] for prompt in prompts]
         answer_key = tool["parameters"]["required"][0]
         return [
             None if text in self.failing else {answer_key: text.upper()}

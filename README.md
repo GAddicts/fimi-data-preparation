@@ -70,7 +70,9 @@ news articles of `data/articles_clean.parquet`; copy it for other data.
 After chunking, `id` identifies a chunk and is the same in every run; `message_id` and `chunk_index` say where it
 came from.
 
-The generative steps call a chat model through litellm, so the provider is part of
+Each generative step has an instruction of its own; `system_prompt` and `user_prompt` replace it, and both take
+`{column}` fields, such as `user_prompt: "Translate this headline: {title}"`. The steps call a chat model through
+litellm, so the provider is part of
 `LLM_MODEL_NAME` in `.env`: `anthropic/<model>`, `gemini/<model>`, `openai/<model>`, or `openai/<model>` with
 `LLM_BASE_URL` for a self-hosted OpenAI-compatible server. The key is `LLM_API_KEY`, or the provider's own variable
 (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`). The model must support forced tool calls.

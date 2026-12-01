@@ -32,7 +32,7 @@ def test_long_texts_get_a_summary_once_and_short_ones_an_empty_one(fake_llm, con
     ]
     assert result.table["text"].tolist() == TABLE["text"].tolist()
     assert llm.prompts == ["Summarize the following text.\n\nTEXT: a long text here"]
-    assert result.facts == {"texts_to_summarize": 1, "texts_failed": 0}
+    assert result.facts == {"rows_to_summarize": 2, "rows_failed": 0}
 
 
 def test_a_failed_summary_is_empty_when_the_share_is_allowed(fake_llm, context):
@@ -43,4 +43,4 @@ def test_a_failed_summary_is_empty_when_the_share_is_allowed(fake_llm, context):
     )
 
     assert result.table["summary"].tolist() == ["", "", ""]
-    assert result.facts["texts_failed"] == 1
+    assert result.facts["rows_failed"] == 2
