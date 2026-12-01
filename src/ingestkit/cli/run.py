@@ -24,14 +24,14 @@ from nuikit.logging import configure_logging
 
 from ingestkit import paths
 from ingestkit.config import MainConfig
-from ingestkit.llm import openai
+from ingestkit.llm import litellm
 from ingestkit.pipeline import builder
 
 # Loads .env and sets PROJECT_ROOT for ${oc.env:...} in configs.
 rootutils.setup_root(__file__, indicator=".project-root")
 
 # Libraries that log every HTTP request at info level.
-QUIET_LOGGERS = ("httpx", "httpx2", "urllib3")
+QUIET_LOGGERS = ("httpx", "urllib3", "LiteLLM")
 
 log = structlog.stdlib.get_logger()
 
@@ -48,7 +48,7 @@ def main(dict_cfg: DictConfig) -> None:
 
     # Built before the run directory exists: a step that cannot be built, a missing
     # input or a checkpoint that does not fit leaves no run.
-    llm = openai.from_config(cfg.llm) if cfg.pipeline.uses_llm else None
+    llm = litellm.from_config(cfg.llm) if cfg.pipeline.uses_llm else None
     pipeline = builder.build(
         cfg.pipeline, cfg.input, llm=llm, resume_from=cfg.resume_from
     )

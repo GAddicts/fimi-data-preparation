@@ -12,7 +12,7 @@ from ingestkit.pipeline.builder import InputConfig, PipelineConfig, build
 
 STEPS = {
     "ws": {"kind": "whitespace_normalizing", "name": "ws"},
-    "tr": {"kind": "llm_translating", "name": "tr", "language_column": None},
+    "tr": {"kind": "translation_generative", "name": "tr", "language_column": None},
     "off": {"kind": "whitespace_normalizing", "name": "off", "enabled": False},
 }
 
@@ -68,9 +68,11 @@ def test_a_step_that_calls_an_llm_needs_one_and_checks_that_it_answers(raw, fake
 
 
 def test_a_missing_package_names_the_extra_to_install(raw, monkeypatch):
-    from ingestkit.pipeline.steps.translating.llm import LLMTranslating
+    from ingestkit.pipeline.steps.generative.translation import (
+        GenerativeTranslation,
+    )
 
-    monkeypatch.setattr(LLMTranslating, "requires", ("not_installed_pkg",))
+    monkeypatch.setattr(GenerativeTranslation, "requires", ("not_installed_pkg",))
 
     with pytest.raises(ConfigError, match=r"not_installed_pkg.*uv sync --extra llm"):
         build(_config("tr"), raw)

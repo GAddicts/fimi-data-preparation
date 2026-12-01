@@ -23,6 +23,7 @@ def _run(tmp_path, name):
             config_name="run",
             overrides=[
                 f"run_name={name}",
+                "pipeline/chunking=semantic",
                 f"input.path={tmp_path / 'raw.parquet'}",
                 "pipeline.steps.chunks.max_chunk_chars=260",
                 "pipeline.steps.chunks.show_progress=false",

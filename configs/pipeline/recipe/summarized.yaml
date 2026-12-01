@@ -1,0 +1,38 @@
+# @package pipeline
+# The default recipe with a summary of each long message put before its chunks: the
+# summary is written before the split, so every chunk of a message carries it, and
+# `summaries` prepends it after the titles. Needs the LLM of configs/run.yaml.
+defaults:
+  - default
+  - /steps/generative/summary@steps.summary
+  - /steps/normalizing/title@steps.summaries
+  - _self_
+
+steps:
+  summary:
+    name: summary
+    # max_chunk_chars of recursive and semantic chunking: only messages they split;
+    # hierarchical chunking also splits shorter ones.
+    min_chars: 1500
+
+  summaries:
+    name: summaries
+    title_column: summary
+    separator: "\n"
+
+execution_order:
+  - columns
+  - missing_text
+  - urls
+  - url_source
+  - url_duplicates
+  - channels
+  - lists
+  - selected_columns
+  - summary
+  - chunks
+  - titles
+  - summaries
+  - whitespace
+  - noise
+  - short_texts

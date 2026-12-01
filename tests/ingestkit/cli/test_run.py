@@ -4,6 +4,7 @@ import json
 
 import pandas as pd
 import pytest
+import structlog
 from hydra import compose, initialize_config_dir
 
 from ingestkit import paths
@@ -19,6 +20,9 @@ def _run(*overrides):
 @pytest.fixture(autouse=True)
 def _runs_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "RUNS_DIR", tmp_path / "runs")
+    yield
+    # The command binds its run name to every later log line of the process.
+    structlog.contextvars.clear_contextvars()
 
 
 def test_run_writes_its_config_the_prepared_messages_and_what_each_step_did(

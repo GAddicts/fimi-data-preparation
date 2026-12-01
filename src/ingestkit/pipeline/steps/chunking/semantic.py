@@ -1,8 +1,6 @@
 """`semantic_chunking` step: splits long texts where their topic shifts."""
 
 import re
-import textwrap
-import uuid
 from collections.abc import Sequence
 from itertools import pairwise
 from typing import Any, ClassVar, Literal
@@ -15,39 +13,21 @@ lazy import pandas as pd
 lazy from sentence_transformers import SentenceTransformer
 
 from ingestkit.pipeline.steps.base import (
-    KEEP_OUTPUT_DESCRIPTION,
     Step,
-    StepConfig,
     StepContext,
     StepFactory,
     StepResult,
 )
+from ingestkit.pipeline.steps.chunking.base import ChunkingConfig, chunk_table, wrap
 
 log = structlog.stdlib.get_logger()
 
 _SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
-# Fixed, so that a chunk gets the same id in every run.
-_ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "ingestkit.chunks")
 
 
-class SemanticChunkingConfig(StepConfig):
+class SemanticChunkingConfig(ChunkingConfig):
     """Settings of the `semantic_chunking` step."""
 
-    # Slow, and the last table whose texts are as they were written.
-    keep_output: bool = Field(default=True, description=KEEP_OUTPUT_DESCRIPTION)
-    text_column: str = "text"
-    id_column: str = Field(
-        default="id", description="column that identifies a message before the split"
-    )
-    message_id_column: str = Field(
-        default="message_id",
-        description="column that gets the message's id; id_column then holds the "
-        "chunk's id, made from the message's id and the chunk's number",
-    )
-    chunk_index_column: str = Field(
-        default="chunk_index",
-        description="column that gets the chunk's number in its message, from 0",
-    )
     max_chunk_chars: PositiveInt = Field(
         default=1500, description="characters; a longer text is split"
     )
@@ -135,20 +115,6 @@ def chunk_spans(
     return sorted(done)
 
 
-def wrap(text: str, max_chunk_chars: int) -> list[str]:
-    """Return `text` cut at whitespace into pieces of at most `max_chunk_chars`."""
-    if len(text) <= max_chunk_chars:
-        return [text]
-    return textwrap.wrap(
-        text, width=max_chunk_chars, replace_whitespace=False, break_on_hyphens=False
-    )
-
-
-def chunk_id(message_id: object, chunk_index: int) -> str:
-    """Return the id of a chunk: the same for the same message and number."""
-    return str(uuid.uuid5(_ID_NAMESPACE, f"{message_id}:{chunk_index}"))
-
-
 @StepFactory.register("semantic_chunking")  # Outermost: attrs replaces the class.
 @define
 class SemanticChunking(Step[SemanticChunkingConfig]):
@@ -201,19 +167,7 @@ class SemanticChunking(Step[SemanticChunkingConfig]):
         ]
 
         counts = [len(of_text) for of_text in chunks]
-        message_ids = table[config.id_column].repeat(counts).tolist()
-        indices = [index for count in counts for index in range(count)]
-        result = table.loc[table.index.repeat(counts)].assign(
-            **{
-                config.text_column: [chunk for of_text in chunks for chunk in of_text],
-                config.message_id_column: message_ids,
-                config.chunk_index_column: indices,
-                config.id_column: [
-                    chunk_id(message_id, index)
-                    for message_id, index in zip(message_ids, indices, strict=True)
-                ],
-            }
-        )
+        result = chunk_table(table, chunks, config)
         facts = {
             "messages_split": sum(count > 1 for count in counts),
             "chunks_per_message": round(sum(counts) / len(counts), 3),

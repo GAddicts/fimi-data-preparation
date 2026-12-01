@@ -80,8 +80,8 @@ class PipelineConfig(Schema):
             if not has_kind:
                 raise ValueError(
                     f"pipeline.steps.{key} has no `kind`: only an override defines "
-                    f"it, not the recipe; define the step, or take {key} out of "
-                    "execution_order"
+                    f"it, not the recipe or the chunking group; define the step, or "
+                    f"take {key} out of execution_order"
                 )
         return {**data, "steps": {key: steps[key] for key in order}}
 

@@ -18,7 +18,7 @@ rootutils.setup_root(__file__, indicator=".project-root")
 
 @define
 class FakeLLM:
-    """LLM client that translates by upper-casing, except the texts in `failing`."""
+    """LLM client that answers with the text in upper case, except for `failing`."""
 
     failing: set[str] = field(factory=set)
     prompts: list[str] = field(factory=list)
@@ -34,8 +34,9 @@ class FakeLLM:
         self.prompts += prompts
         self.system_prompts.append(system_prompt)
         texts = [prompt.rpartition("TEXT: ")[2] for prompt in prompts]
+        answer_key = tool["parameters"]["required"][0]
         return [
-            None if text in self.failing else {"translation": text.upper()}
+            None if text in self.failing else {answer_key: text.upper()}
             for text in texts
         ]
 

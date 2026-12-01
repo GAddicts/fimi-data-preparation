@@ -21,7 +21,8 @@ dependencies = [
 
 [project.optional-dependencies]
 chunking = ["sentence-transformers>=5"]
-llm = ["httpx2>=2", "openai>=3"]
+# litellm retries a failed request only when tenacity is installed.
+llm = ["litellm>=1.111.1", "tenacity>=9"]
 all = ["ingestkit[chunking,llm]"]
 
 [project.scripts]

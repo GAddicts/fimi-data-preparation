@@ -32,14 +32,14 @@ to release tags. A cloud session loads no plugins; there AGENTS.md sends Claude 
 1. Put the raw messages at `data/raw_data.parquet` (a parquet file, a folder of parquet files or a CSV file), or
    point `input.path` at them.
 2. Run: `uv run ingestkit-run`, overriding anything Hydra-style:
-   `uv run ingestkit-run pipeline/recipe=translated device=cuda run_name=baseline`.
+   `uv run ingestkit-run pipeline/recipe=translated pipeline/chunking=semantic device=cuda run_name=baseline`.
 3. Results land in `runs/<run_name>/`: the resolved `config.yaml` (secrets masked), `run.json` (git SHA, dirty flag,
    argv, start time), the prepared `messages.parquet`, `checkpoint.json` and `metadata/etl.json`, which says for each
    step how many rows went in and came out.
 4. Before committing: `make check`.
 
 Besides the output, a run keeps what the later steps overwrite, under `snapshots/`: the raw input
-(`00_input.parquet`) and the table after each slow step, chunking and translation by default (`keep_output` on any
+(`00_input.parquet`) and the table after chunking and after each step that calls an LLM (`keep_output` on any
 step). The chunk `id` and `message_id` are in every table from the chunking step on, so a cleaned row can be joined
 back to its text before cleaning or to its translation as the model gave it.
 
@@ -54,31 +54,27 @@ A run executes the steps of a recipe in order. Each step takes the messages tabl
 |---|---|
 | `default` | name the columns, drop messages without text, clean URLs, drop URL and source mismatches and URL duplicates, derive channels, apply the project's lists, select columns, chunk, prepend titles, collapse whitespace, remove noise, drop short texts |
 | `translated` | the same, with a translation to English before the noise step; `text` keeps the original and `translated_text` is cleaned |
+| `summarized` | the same as `default`, with an LLM summary of each long message put before every one of its chunks |
 
-| step kind | does | extra |
-|---|---|---|
-| `columns_normalizing` | renames columns, keeps the wanted ones, makes counts whole numbers | |
-| `urls_normalizing` | strips `http(s)://`, `www.` and per-source URL parts | |
-| `channels_normalizing` | adds `channel_url` and `channel_name` | |
-| `title_normalizing` | puts the title before the text unless it is already there | |
-| `whitespace_normalizing` | collapses runs of spaces and blank lines | |
-| `noise_normalizing` | removes URLs, emojis, hashtags, mentions, user ids, card and phone numbers | |
-| `missing_text_filtering` | drops messages without text | |
-| `duplicates_filtering` | keeps one message per value of some columns | |
-| `url_source_filtering` | drops messages whose URL is not on their source | |
-| `values_filtering` | keeps messages by lists of allowed and denied values | |
-| `query_filtering` | keeps the messages a pandas expression is true for | |
-| `length_filtering` | drops texts with too few words or too many characters | |
-| `semantic_chunking` | splits texts longer than `max_chunk_chars` where their topic shifts | `chunking` |
-| `llm_translating` | translates texts with a chat model, saving every batch | `llm` |
+How the `chunks` step splits texts is a second choice, `pipeline/chunking`:
+
+| chunking | splits |
+|---|---|
+| `recursive` (default) | by size (`max_chunk_chars`, `overlap_chars`), at paragraphs, then lines, sentences and words |
+| `semantic` | texts longer than `max_chunk_chars` where their topic shifts, found with an embedding model; slow without a GPU |
+| `hierarchical` | by size at two levels (`level_chars`): a row per coarse chunk and per fine chunk, the fine ones naming their coarse one in `parent_id` |
+
+What each step kind does: [CONTRIBUTING.md](CONTRIBUTING.md#families).
 
 `make setup` installs every extra. The default recipe expects the column names of a SemanticForce export
 (`fullText`, `pubTime`, `groupName`, ...): for other data, change `pipeline.steps.columns.rename` in
 `configs/run.yaml`, where a project's lists (`pipeline.steps.lists.allowed.language`, ...) also go. After chunking,
 `id` identifies a chunk and is the same in every run; `message_id` and `chunk_index` say where it came from.
 
-The `translated` recipe needs `LLM_MODEL_NAME` and `LLM_API_KEY` in `.env` (`LLM_BASE_URL` for an OpenAI-compatible
-endpoint) and a model that supports forced tool calls.
+The `translated` and `summarized` recipes call a chat model through litellm, so the provider is part of
+`LLM_MODEL_NAME` in `.env`: `anthropic/<model>`, `gemini/<model>`, `openai/<model>`, or `openai/<model>` with
+`LLM_BASE_URL` for a self-hosted OpenAI-compatible server. The key is `LLM_API_KEY`, or the provider's own variable
+(`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`). The model must support forced tool calls.
 
 ## Commands
 

@@ -1,0 +1,8 @@
+# @package pipeline
+# Chunks of at most a set size, cut at paragraphs, then lines, sentences and words. No model.
+defaults:
+  - /steps/chunking/recursive@steps.chunks
+
+steps:
+  chunks:
+    name: chunks

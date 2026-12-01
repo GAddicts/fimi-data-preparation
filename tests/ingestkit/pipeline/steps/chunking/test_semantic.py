@@ -7,12 +7,11 @@ import pandas as pd
 import pytest
 
 from ingestkit.pipeline.steps.base import StepFactory
+from ingestkit.pipeline.steps.chunking.base import chunk_id
 from ingestkit.pipeline.steps.chunking.semantic import (
-    chunk_id,
     chunk_spans,
     split_sentences,
     with_neighbours,
-    wrap,
 )
 
 
@@ -80,20 +79,6 @@ def test_chunk_spans_leave_a_text_within_the_limit_whole_unless_told_to_split():
 
     assert whole == [(0, 4)]
     assert cut == [(0, 2), (2, 4)]
-
-
-def test_wrap_cuts_at_whitespace_and_keeps_the_words():
-    text = "word " * 20
-
-    pieces = wrap(text.strip(), 23)
-
-    assert all(len(piece) <= 23 for piece in pieces)
-    assert " ".join(pieces).split() == text.split()
-
-
-def test_chunk_id_depends_only_on_the_message_and_the_chunk_number():
-    assert chunk_id(7, 0) == chunk_id(7, 0)
-    assert len({chunk_id(7, 0), chunk_id(7, 1), chunk_id(8, 0)}) == 3
 
 
 def test_a_long_message_becomes_one_row_per_topic_and_a_short_one_stays(

@@ -23,14 +23,14 @@ flowchart TD
         subgraph pipeline["pipeline/"]
             builder["builder.py<br/>configs into steps, checked"]:::side
             runner["runner.py<br/>runs steps, checkpoints each"]:::side
-            steps["steps/<br/>normalize, filter, chunk, translate"]:::side
+            steps["steps/<br/>normalize, filter, chunk, generate"]:::side
             checkpoint["checkpoint.py<br/>finished steps and their table"]:::side
             tables["tables.py<br/>reads the input, writes whole files"]:::side
             builder --> runner --> steps
             runner --> checkpoint --> tables
             steps --> tables
         end
-        llm["llm/<br/>client interface, OpenAI client"]:::side
+        llm["llm/<br/>client interface, litellm client"]:::side
         paths["paths.py<br/>repository paths"]:::side
         cli --> config --> builder
         steps --> llm
@@ -50,8 +50,8 @@ The pipeline is a list of steps, and each takes the messages table and returns t
 the table it was given. After every step the runner writes the table and `checkpoint.json`, which lists the finished
 steps with their settings, so a run that died continues after its last finished step (`resume_from`). Inside a step
 the deciding part is a plain function where there is one (`channel_url`, `chunk_spans`, `prepend_titles`,
-`source_matches_url`, `build_system_prompt`); the class around it reads the config and the table. Most steps touch no
-file: only the chunking step loads a model and the translation step calls the LLM and saves its batches, so the
+`source_matches_url`, `split_text`, `split_levels`, `build_system_prompt`); the class around it reads the config and the table. Most steps touch no
+file: only the semantic chunking step loads a model and the generative steps call the LLM and save their batches, so the
 diagram colours `steps/` by those two. `checkpoint.py` decides which steps are finished (`count_finished`) beside the
 functions that read and write the files. What a step needs
 besides the table (its folder in the run directory, the LLM client) comes as the `StepContext` argument.
@@ -98,8 +98,8 @@ A run that resumes (`resume_from=runs/<name>`) works in the directory of its che
 ones, with the settings they ran with; anything else is refused before the run directory exists, as are missing
 packages (naming every extra at once), a missing input, and an LLM that does not answer a forced tool call. The LLM
 is only checked when a step that still has to run calls it. Only the table of the latest checkpoint is kept, except the tables of the steps that set `keep_output`
-(chunking and translation by default) and the copy of the input, which stay under `snapshots/`. The
-translation step saves its own batches in `steps/<name>/`, so a run that dies inside it asks again only for the
+(the chunking and generative steps by default) and the copy of the input, which stay under `snapshots/`. A
+generative step saves its own batches in `steps/<name>/`, so a run that dies inside it asks again only for the
 texts that were not saved. A step that leaves no messages stops the run.
 
 ## Repository layout
@@ -110,6 +110,7 @@ configs/                  Hydra YAML; generated files say so in their first line
   defaults/run.yaml       every MainConfig setting with its default (generated)
   steps/<category>/<step>.yaml   every setting of one step kind with its default (generated)
   pipeline/recipe/        hand-written recipes: which steps, their names and order
+  pipeline/chunking/      hand-written: the kind and settings of the recipes' `chunks` step
   hydra/default.yaml      a run gets no Hydra files; the app writes runs/
 src/ingestkit/
   cli/                    one module per console script: the composition roots
@@ -120,7 +121,7 @@ src/ingestkit/
     steps/                base.py (Step, StepConfig, StepFactory), then one folder per category of step
     checkpoint.py         finished steps and the table they left
     tables.py             reads the input, writes parquet without torn files
-  llm/                    LLMClient protocol and LLMConfig (base.py), the OpenAI-compatible client
+  llm/                    LLMClient protocol and LLMConfig (base.py), the litellm client
   paths.py                repository paths, from the .project-root marker
 tests/                    mirrors src/ module by module
   test_invariants.py      configs compose and are fresh, kinds build, import layers hold
@@ -137,13 +138,37 @@ One family, the steps: `StepFactory` in `pipeline/steps/base.py`. A kind lives i
 `pipeline/steps/<category>/<name>.py` and is named `<name>_<category>`; its mirror is
 `configs/steps/<category>/<name>.yaml`, which `StepFactory.config_files` lists in place of a `config_group` (see
 Deviations). Each category's `__init__.py` imports its modules, so importing `ingestkit.pipeline.steps` registers
-every kind. A step is built from its config alone and gets the rest as arguments of `process`.
+every kind. A step is built from its config alone and gets the rest as arguments of `process`. `chunking/base.py`
+and `generative/base.py` hold what the kinds of their category share: the settings, the table of chunks, and the
+batches of LLM answers that are saved as they come.
+
+| step kind | does | extra |
+|---|---|---|
+| `columns_normalizing` | renames columns, keeps the wanted ones, makes counts whole numbers | |
+| `urls_normalizing` | strips `http(s)://`, `www.` and per-source URL parts | |
+| `channels_normalizing` | adds `channel_url` and `channel_name` | |
+| `title_normalizing` | puts the title before the text unless it is already there | |
+| `whitespace_normalizing` | collapses runs of spaces and blank lines | |
+| `noise_normalizing` | removes URLs, emojis, hashtags, mentions, user ids, card and phone numbers | |
+| `missing_text_filtering` | drops messages without text | |
+| `duplicates_filtering` | keeps one message per value of some columns | |
+| `url_source_filtering` | drops messages whose URL is not on their source | |
+| `values_filtering` | keeps messages by lists of allowed and denied values | |
+| `query_filtering` | keeps the messages a pandas expression is true for | |
+| `length_filtering` | drops texts with too few words or too many characters | |
+| `recursive_chunking` | splits texts by size, with an optional overlap | |
+| `hierarchical_chunking` | splits texts by size at several levels, each chunk naming its parent | |
+| `semantic_chunking` | splits texts longer than `max_chunk_chars` where their topic shifts | `chunking` |
+| `translation_generative` | translates texts with a chat model, saving every batch | `llm` |
+| `summary_generative` | adds a short summary of each long text, saving every batch | `llm` |
 
 ## Extending
 
 | to add | create | and |
 |---|---|---|
 | a step | `src/ingestkit/pipeline/steps/<category>/<name>.py`, kind `<name>_<category>`, with `extra` and `requires` if it needs an optional package | `make configs`; a new category also gets an `__init__.py` calling `import_submodules` and an import in `pipeline/steps/__init__.py` |
+| a way to chunk | a step in `pipeline/steps/chunking/` whose config extends `ChunkingConfig`, and `configs/pipeline/chunking/<name>.yaml` composing it as `steps.chunks` | select it with `pipeline/chunking=<name>`; add it to `CHUNKINGS` in `tests/test_invariants.py` |
+| a step that calls the LLM | a step in `pipeline/steps/generative/` that extends `GenerativeStep` and calls `generate` | `make configs` |
 | a recipe | `configs/pipeline/recipe/<recipe>.yaml`, starting with `# @package pipeline` and composing `/steps/<category>/<step>@steps.<key>` | select it with `pipeline/recipe=<recipe>`; add it to `RECIPES` in `tests/test_invariants.py` |
 | an optional dependency | an extra in `[project.optional-dependencies]`, added to `all` | a module-level `lazy import` in the step |
 | an entry config | a schema in `config.py` listed in `GENERATED` as `defaults/<command>.yaml`, and `configs/<command>.yaml` composing it | a `cli/<command>.py` and a console script |
@@ -176,13 +201,13 @@ the `gh` CLI, makes the squash commit the PR title alone.
 ## Deviations
 
 - FAM-1 (nuikit): the step family groups its kinds in category folders (`normalizing/`, `filtering/`, `chunking/`,
-  `translating/`) instead of a flat `items/`, as its sibling repository for topic modelling does: the grouping is by
-  what a step does to the table, which a flat folder of fourteen kinds would lose.
+  `generative/`) instead of a flat `items/`, as its sibling repository for topic modelling does: the grouping is by
+  what a step does to the table, which a flat folder of seventeen kinds would lose.
 - FAM-4 / CFG-3 (nuikit): step mirrors are written to `configs/steps/<category>/<step>.yaml`, named after the
   module, not to `configs/<group>/<kind>.yaml`, so the configs keep the category folders of the code.
 - STY-5: step classes are named `<Name><Category>` (`SemanticChunking`, `ValuesFiltering`) without the `Step`
-  suffix, as their kinds are named `<name>_<category>`; the base class says that each is a step.
+  suffix, as their kinds are named `<name>_<category>`; the base class says that each is a step. The generative
+  ones read better the other way round (`GenerativeSummary`, kind `summary_generative`).
 - ARC-8: optional and heavy packages are imported at module level with `lazy import` (PEP 810, Python 3.15), not
-  inside functions.
-- `llm/` is a copy of the same package in the topic-modelling repository, kept in step by hand: a shared library
-  for two files would cost more than the copy.
+  inside functions, except litellm, which `check-conventions` lists as heavy and does not read `lazy`:
+  `llm/litellm.py` imports it inside the functions that call it.

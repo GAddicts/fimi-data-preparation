@@ -1,6 +1,7 @@
 # @package pipeline
 # Default recipe: name the columns, clean the URLs, drop what a project does not want,
-# split long texts into chunks, then clean the text. No step calls an LLM.
+# split long texts into chunks, then clean the text. No step calls an LLM. The `chunks`
+# step is defined by the pipeline/chunking group, which picks how texts are split.
 # Each step starts from its mirror in configs/steps/; below are its name and what this
 # recipe changes. A project's own lists go under pipeline.steps.<key> in configs/run.yaml.
 defaults:
@@ -12,7 +13,6 @@ defaults:
   - /steps/normalizing/channels@steps.channels
   - /steps/filtering/values@steps.lists
   - /steps/normalizing/columns@steps.selected_columns
-  - /steps/chunking/semantic@steps.chunks
   - /steps/normalizing/title@steps.titles
   - /steps/normalizing/whitespace@steps.whitespace
   - /steps/normalizing/noise@steps.noise
@@ -82,12 +82,6 @@ steps:
       - engagement
       - followers
     integer_columns: [likes, views, shared, comments, dislikes, engagement, followers]
-
-  chunks:
-    name: chunks
-    model_name: sentence-transformers/all-MiniLM-L6-v2
-    model_revision: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
-    device: ${device}
 
   titles:
     name: titles

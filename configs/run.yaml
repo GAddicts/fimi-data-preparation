@@ -3,6 +3,7 @@
 defaults:
   - defaults/run@_here_
   - pipeline/recipe: default  # which steps run, and in what order
+  - pipeline/chunking: recursive  # how the `chunks` step splits texts
   - hydra: default
   - _self_
 

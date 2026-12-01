@@ -6,8 +6,8 @@ enabled: true
 keep_output: true  # true: the table after this step stays in the run directory, under snapshots/, unless the step is the last, whose table is messages.parquet; false: the next checkpoint replaces it
 text_column: "text"
 id_column: "id"  # column that identifies a message before the split
-message_id_column: "message_id"  # column that gets the message's id; id_column then holds the chunk's id, made from the message's id and the chunk's number
-chunk_index_column: "chunk_index"  # column that gets the chunk's number in its message, from 0
+message_id_column: "message_id"  # column that gets the message's id; id_column then holds the chunk's id, made from the message's id and the chunk's place in it
+chunk_index_column: "chunk_index"  # column that gets the chunk's number in its message, from 0; in hierarchical chunking, among the chunks of its level
 max_chunk_chars: 1500  # characters; a longer text is split
 breakpoint_percentile: 95  # a text is cut between the neighbouring sentences whose distance is above this percentile of the text's distances
 split_within_limit: false  # true: a text within max_chunk_chars is also cut where its topic shifts; false: it stays one chunk

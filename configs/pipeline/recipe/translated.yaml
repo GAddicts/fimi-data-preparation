@@ -4,7 +4,7 @@
 # measure, and `text` keeps the original. Needs the LLM of configs/run.yaml.
 defaults:
   - default
-  - /steps/translating/llm@steps.translation
+  - /steps/generative/translation@steps.translation
   - _self_
 
 steps:
