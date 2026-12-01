@@ -13,8 +13,8 @@ from ingestkit import paths
 from ingestkit.config import GENERATED, MainConfig
 from ingestkit.pipeline.steps.base import StepFactory
 
-# Required settings that are not text, by their key in a kind's mirror.
-REQUIRED_VALUES = {"columns": ["title", "text"]}
+# Required settings that "placeholder" is not valid for, by their key in a mirror.
+REQUIRED_VALUES = {"template": "{title}: {text}"}
 MIRRORS = [f for f in GENERATED if f.path.startswith("defaults/")]
 RECIPES = ["default", "translated", "summarized"]
 CHUNKINGS = ["recursive", "semantic", "hierarchical"]
@@ -91,9 +91,9 @@ def test_every_project_names_its_columns_and_its_input_file(project):
 def test_the_translated_recipe_translates_the_title_apart_from_the_text():
     steps: Any = _shipped("translated").pipeline.steps
 
-    assert (steps["title_translation"].output_column, steps["titles"].columns) == (
+    assert (steps["title_translation"].output_column, steps["titles"].template) == (
         "translated_title",
-        ["translated_title", "translated_text"],
+        "{translated_title}: {translated_text}",
     )
 
 

@@ -13,7 +13,7 @@ defaults:
   - /steps/normalizing/channels@steps.channels
   - /steps/filtering/values@steps.lists
   - /steps/normalizing/columns@steps.selected_columns
-  - /steps/normalizing/concat@steps.titles
+  - /steps/normalizing/template@steps.titles
   - /steps/normalizing/whitespace@steps.whitespace
   - /steps/normalizing/noise@steps.noise
   - /steps/filtering/length@steps.short_texts
@@ -56,7 +56,7 @@ steps:
 
   titles:
     name: titles
-    columns: [title, text]
+    template: "{title}: {text}"
     output_column: text
 
   whitespace:

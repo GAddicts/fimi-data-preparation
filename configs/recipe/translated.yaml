@@ -21,7 +21,7 @@ steps:
     name: translation
 
   titles:
-    columns: [translated_title, translated_text]
+    template: "{translated_title}: {translated_text}"
     output_column: translated_text
 
   noise:

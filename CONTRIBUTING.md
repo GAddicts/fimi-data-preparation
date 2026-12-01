@@ -49,7 +49,7 @@ flowchart TD
 The pipeline is a list of steps, and each takes the messages table and returns the next one: a step never changes
 the table it was given. After every step the runner writes the table and `checkpoint.json`, which lists the finished
 steps with their settings, so a run that died continues after its last finished step (`resume_from`). Inside a step
-the deciding part is a plain function where there is one (`channel_url`, `chunk_spans`, `concat_texts`,
+the deciding part is a plain function where there is one (`channel_url`, `chunk_spans`, `fill_template`,
 `source_matches_url`, `split_text`, `split_levels`, `build_system_prompt`); the class around it reads the config and the table. Most steps touch no
 file: only the semantic chunking step loads a model and the generative steps call the LLM and save their batches, so the
 diagram colours `steps/` by those two. `checkpoint.py` decides which steps are finished (`count_finished`) beside the
@@ -148,7 +148,7 @@ batches of LLM answers that are saved as they come.
 | `columns_normalizing` | renames columns, keeps the wanted ones, makes counts whole numbers | |
 | `urls_normalizing` | strips `http(s)://`, `www.` and per-source URL parts | |
 | `channels_normalizing` | adds `channel_url` and `channel_name` | |
-| `concat_normalizing` | joins the texts of several columns into one, such as a title before its text | |
+| `template_normalizing` | writes a column from a template over other columns, such as `{title}: {text}` | |
 | `whitespace_normalizing` | collapses runs of spaces and blank lines | |
 | `noise_normalizing` | removes URLs, emojis, hashtags, mentions, user ids, card and phone numbers | |
 | `missing_text_filtering` | drops messages without text | |

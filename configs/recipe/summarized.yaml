@@ -5,7 +5,7 @@
 defaults:
   - default
   - /steps/generative/summary@steps.summary
-  - /steps/normalizing/concat@steps.summaries
+  - /steps/normalizing/template@steps.summaries
   - _self_
 
 steps:
@@ -17,9 +17,8 @@ steps:
 
   summaries:
     name: summaries
-    columns: [summary, text]
+    template: "{summary}\n{text}"
     output_column: text
-    separator: "\n"
 
 execution_order:
   - columns
