@@ -1,6 +1,6 @@
 """Fixtures and fakes shared by the tests: a scripted LLM and a step context."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -30,8 +30,15 @@ class FakeLLM:
         self.checks += 1
 
     def call_tool(
-        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
+        self,
+        prompts: Sequence[Prompt],
+        *,
+        tool: Mapping[str, Any],
+        on_answer: Callable[[], object] | None = None,
     ) -> list[dict[str, Any] | None]:
+        for _ in prompts:
+            if on_answer is not None:
+                on_answer()
         self.prompts += [prompt.user for prompt in prompts]
         self.system_prompts += [prompt.system for prompt in prompts]
         texts = [prompt.user.rpartition("TEXT: ")[2] for prompt in prompts]

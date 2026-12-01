@@ -1,6 +1,6 @@
 """LLM client interface: what a step needs from a chat model, and its settings."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
 
 from attrs import frozen
@@ -56,7 +56,11 @@ class LLMClient(Protocol):
     """Chat model that answers each prompt by calling one tool."""
 
     def call_tool(
-        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
+        self,
+        prompts: Sequence[Prompt],
+        *,
+        tool: Mapping[str, Any],
+        on_answer: Callable[[], object] | None = None,
     ) -> list[dict[str, Any] | None]:
         """Return the tool arguments the model gave for each prompt, in order.
 
@@ -64,6 +68,8 @@ class LLMClient(Protocol):
             prompts: one request each.
             tool: function definition in the OpenAI format: `name`, `description`
                 and `parameters`, a JSON schema.
+            on_answer: called once per request when it is through, answered or
+                failed, such as the update of a progress bar; None: nothing.
 
         Returns:
             One item per prompt; None where the request failed or the model did not

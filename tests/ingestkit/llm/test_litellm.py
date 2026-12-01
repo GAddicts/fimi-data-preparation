@@ -138,3 +138,17 @@ def test_from_config_builds_a_client_only_when_a_model_is_named():
     assert client == LiteLLMClient(model="gemini/m", api_key="k", base_url="http://x")
     assert "k'" not in repr(client)
     assert from_config(LLMConfig(model="gemini/m")) == LiteLLMClient(model="gemini/m")
+
+
+def test_on_answer_is_called_once_per_request_also_for_a_failed_one():
+    error = litellm.exceptions.RateLimitError("slow down", "anthropic", "m")
+    client, _ = _client({"a": error, "b": "{}"})
+    done: list[int] = []
+
+    client.call_tool(
+        [Prompt("s", "a"), Prompt("s", "b")],
+        tool=TOOL,
+        on_answer=lambda: done.append(1),
+    )
+
+    assert done == [1, 1]

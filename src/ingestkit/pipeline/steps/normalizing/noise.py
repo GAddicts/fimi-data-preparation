@@ -12,6 +12,7 @@ from ingestkit.pipeline.steps.base import (
     StepContext,
     StepFactory,
     StepResult,
+    progress,
 )
 
 _URL = re.compile(r"(?:https?://|www\.)\S+")
@@ -76,5 +77,8 @@ class NoiseNormalizing(Step[NoiseNormalizingConfig]):
         column = self.config.text_column
         self.check_columns(table, [column])
         patterns = self.patterns()
-        texts = [remove_noise(str(text), patterns) for text in table[column]]
+        texts = [
+            remove_noise(str(text), patterns)
+            for text in progress(table[column], desc=self.name)
+        ]
         return StepResult(table.assign(**{column: texts}))

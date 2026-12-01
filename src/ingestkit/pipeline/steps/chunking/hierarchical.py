@@ -13,6 +13,7 @@ from ingestkit.pipeline.steps.base import (
     StepContext,
     StepFactory,
     StepResult,
+    progress,
 )
 from ingestkit.pipeline.steps.chunking.base import (
     ChunkingConfig,
@@ -125,7 +126,7 @@ class HierarchicalChunking(Step[HierarchicalChunkingConfig]):
                 )
                 if config.keep_levels == "all" or node.level == leaf_level
             ]
-            for text in table[config.text_column]
+            for text in progress(table[config.text_column], desc=self.name)
         ]
         nodes = [node for tree in trees for node in tree]
 

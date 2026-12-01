@@ -12,6 +12,7 @@ from ingestkit.pipeline.steps.base import (
     StepContext,
     StepFactory,
     StepResult,
+    progress,
 )
 from ingestkit.pipeline.steps.chunking.base import ChunkingConfig, chunk_table
 
@@ -132,7 +133,7 @@ class RecursiveChunking(Step[RecursiveChunkingConfig]):
                 overlap_chars=config.overlap_chars,
                 separators=config.separators,
             )
-            for text in table[config.text_column]
+            for text in progress(table[config.text_column], desc=self.name)
         ]
         counts = [len(of_message) for of_message in chunks]
         facts = {

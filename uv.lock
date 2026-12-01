@@ -589,6 +589,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "rootutils" },
     { name = "structlog" },
+    { name = "tqdm" },
 ]
 
 [package.optional-dependencies]
@@ -632,6 +633,7 @@ requires-dist = [
     { name = "sentence-transformers", marker = "extra == 'chunking'", specifier = ">=5" },
     { name = "structlog", specifier = ">=26.1" },
     { name = "tenacity", marker = "extra == 'llm'", specifier = ">=9" },
+    { name = "tqdm", specifier = ">=4.67" },
 ]
 provides-extras = ["chunking", "llm", "all"]
 

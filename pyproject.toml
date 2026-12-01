@@ -17,6 +17,7 @@ dependencies = [
     "pydantic>=2.14",
     "rootutils>=1.0.7",
     "structlog>=26.1",
+    "tqdm>=4.67",
 ]
 
 [project.optional-dependencies]

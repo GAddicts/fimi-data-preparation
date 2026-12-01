@@ -10,6 +10,7 @@ import structlog
 from attrs import define
 from pydantic import Field, PositiveInt, field_validator
 lazy import pandas as pd
+lazy from tqdm import tqdm
 
 from nuikit.errors import ConfigError, DataError
 
@@ -176,8 +177,10 @@ class GenerativeStep[C: GenerativeConfig](Step[C], ABC):
         log.info(
             "requests_generating", n_saved=len(distinct) - len(pending), n=len(pending)
         )
+        # One bar for all requests, shown on a terminal only and removed when done.
+        bar = tqdm(total=len(pending), desc=self.name, disable=None, leave=False)
         for batch in batched(pending, self.config.batch_size, strict=False):
-            replies = context.llm.call_tool(batch, tool=tool)
+            replies = context.llm.call_tool(batch, tool=tool, on_answer=bar.update)
             done = {
                 prompt: answer
                 for prompt, reply in zip(batch, replies, strict=True)
@@ -195,6 +198,7 @@ class GenerativeStep[C: GenerativeConfig](Step[C], ABC):
                 n_parts += 1
                 answers |= done
             log.info("batch_generated", n=len(batch), n_failed=len(batch) - len(done))
+        bar.close()
 
         n_failed = sum(prompt not in answers for prompt in distinct)
         if distinct and n_failed / len(distinct) > self.config.max_failed_share:

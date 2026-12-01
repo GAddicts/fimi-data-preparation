@@ -2,13 +2,14 @@
 
 import importlib.util
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
 from attrs import define, field, frozen
 from pydantic import Field
 lazy import pandas as pd
+lazy from tqdm import tqdm
 
 from nuikit.configgen import ConfigFile
 from nuikit.errors import DataError
@@ -101,6 +102,21 @@ def column(table: pd.DataFrame, name: str) -> pd.Series:
 def rows(table: pd.DataFrame, mask: pd.Series | Sequence[bool]) -> pd.DataFrame:
     """Return the rows where `mask`, one true or false per row, is true."""
     return cast("pd.DataFrame", table.loc[mask])
+
+
+def progress[T](
+    items: Iterable[T], *, desc: str, total: int | None = None
+) -> Iterator[T]:
+    """Yield `items` under a progress bar, which shows on a terminal only.
+
+    The bar is removed when the items are through, so a run's log stays whole.
+
+    Args:
+        items: what a slow loop goes over.
+        desc: label of the bar, such as the step's name.
+        total: number of items, when `items` cannot tell.
+    """
+    yield from tqdm(items, desc=desc, total=total, disable=None, leave=False)
 
 
 class StepFactory(ConfigurableFactory[Step[Any]]):

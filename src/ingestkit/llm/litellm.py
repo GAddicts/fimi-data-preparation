@@ -65,16 +65,31 @@ class LiteLLMClient:
             )
 
     def call_tool(
-        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
+        self,
+        prompts: Sequence[Prompt],
+        *,
+        tool: Mapping[str, Any],
+        on_answer: Callable[[], object] | None = None,
     ) -> list[dict[str, Any] | None]:
-        return _run(self._call_all(prompts, tool=tool))
+        return _run(self._call_all(prompts, tool=tool, on_answer=on_answer))
 
     async def _call_all(
-        self, prompts: Sequence[Prompt], *, tool: Mapping[str, Any]
+        self,
+        prompts: Sequence[Prompt],
+        *,
+        tool: Mapping[str, Any],
+        on_answer: Callable[[], object] | None,
     ) -> list[dict[str, Any] | None]:
         limit = asyncio.Semaphore(self.max_concurrent_requests)
-        calls = (self._call(prompt, limit=limit, tool=tool) for prompt in prompts)
-        return list(await asyncio.gather(*calls))
+
+        async def call(prompt: Prompt) -> dict[str, Any] | None:
+            try:
+                return await self._call(prompt, limit=limit, tool=tool)
+            finally:
+                if on_answer is not None:
+                    on_answer()
+
+        return list(await asyncio.gather(*(call(prompt) for prompt in prompts)))
 
     async def _call(
         self,
