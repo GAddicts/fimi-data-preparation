@@ -54,7 +54,7 @@ URLs, drops URL and source mismatches and URL duplicates, derives channels, appl
 columns, chunks, prepends titles, collapses whitespace, removes noise and drops short texts. It calls no LLM; a
 recipe of your own adds `translation_generative` or `summary_generative` steps where it needs them.
 
-How the `chunks` step splits texts is a second choice, `chunking=<name>`:
+How the `split_into_chunks` step splits texts is a second choice, `chunking=<name>`:
 
 | chunking | splits |
 |---|---|

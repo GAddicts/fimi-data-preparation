@@ -1,43 +1,53 @@
 # @package pipeline
-# Default recipe: name the columns, clean the URLs, drop what a project does not want,
-# split long texts into chunks, then clean the text. No step calls an LLM.
-# Each step starts from its mirror in configs/steps/; below are its name and what this
-# recipe changes. The `chunks` step comes from the chunking group, and a project file
-# fills in the column names and lists of its data under the same step keys.
+# Default recipe: an example to copy. It names the columns, drops what cannot be used,
+# splits long texts into chunks and cleans the text. No step calls an LLM.
+#
+# How to read it: `defaults` picks a step kind for every step (the file under
+# configs/steps/ lists all its settings), `steps` says what each step does here and
+# what it changes, and `execution_order` is the order they run in. A project file sets
+# the values of its data under the same step names, and the chunking group defines
+# `split_into_chunks`.
 defaults:
-  - /steps/normalizing/columns@steps.columns
-  - /steps/filtering/missing_text@steps.missing_text
-  - /steps/normalizing/urls@steps.urls
-  - /steps/filtering/url_source@steps.url_source
-  - /steps/filtering/duplicates@steps.url_duplicates
-  - /steps/normalizing/channels@steps.channels
-  - /steps/filtering/values@steps.lists
-  - /steps/normalizing/columns@steps.selected_columns
-  - /steps/normalizing/template@steps.titles
-  - /steps/normalizing/whitespace@steps.whitespace
-  - /steps/normalizing/noise@steps.noise
-  - /steps/filtering/length@steps.short_texts
+  - /steps/normalizing/columns@steps.rename_columns
+  - /steps/filtering/missing_text@steps.drop_missing_text
+  - /steps/normalizing/urls@steps.clean_urls
+  - /steps/filtering/url_source@steps.drop_urls_off_source
+  - /steps/filtering/duplicates@steps.drop_duplicate_urls
+  - /steps/normalizing/channels@steps.add_channels
+  - /steps/filtering/values@steps.apply_lists
+  - /steps/normalizing/columns@steps.select_columns
+  - /steps/normalizing/template@steps.prepend_titles
+  - /steps/normalizing/whitespace@steps.collapse_whitespace
+  - /steps/normalizing/noise@steps.remove_noise
+  - /steps/filtering/length@steps.drop_short_texts
   - _self_
 
 steps:
-  columns:
-    name: columns
+  # Give the raw columns the names the later steps read; a project sets `rename`.
+  rename_columns:
+    name: rename_columns
     required: [id, text, url, source]
 
-  missing_text:
-    name: missing_text
+  # Drop messages that have no text.
+  drop_missing_text:
+    name: drop_missing_text
 
-  urls:
-    name: urls
+  # Strip `https://` and `www.` from URLs, so one page is spelled one way.
+  clean_urls:
+    name: clean_urls
 
-  url_source:
-    name: url_source
+  # Drop messages whose URL is not on the site named as their source.
+  drop_urls_off_source:
+    name: drop_urls_off_source
 
-  url_duplicates:
-    name: url_duplicates
+  # Keep one message per URL, the last one.
+  drop_duplicate_urls:
+    name: drop_duplicate_urls
 
-  channels:
-    name: channels
+  # Add `channel_url` and `channel_name`: on these sites a channel is the first part
+  # of the URL path, elsewhere it is the site.
+  add_channels:
+    name: add_channels
     social_sources:
       - t.me
       - facebook.com
@@ -48,37 +58,43 @@ steps:
       - vk.com
       - odnoklassniki.ru
 
-  lists:
-    name: lists  # empty here: a project sets allowed and denied
+  # Keep messages by a project's allowed and denied values; none are set here.
+  apply_lists:
+    name: apply_lists
 
-  selected_columns:
-    name: selected_columns  # keeps every column unless a project lists the ones to keep
+  # Keep the columns a project lists under `keep`; all of them when it lists none.
+  select_columns:
+    name: select_columns
 
-  titles:
-    name: titles
+  # Put the title before the text of every chunk, unless the text already has it.
+  prepend_titles:
+    name: prepend_titles
     template: "{title}: {text}"
     output_column: text
 
-  whitespace:
-    name: whitespace
+  # Collapse runs of spaces and blank lines.
+  collapse_whitespace:
+    name: collapse_whitespace
 
-  noise:
-    name: noise
+  # Remove URLs, emojis, hashtags, mentions and card and phone numbers from the text.
+  remove_noise:
+    name: remove_noise
 
-  short_texts:
-    name: short_texts
+  # Drop texts of fewer than four words.
+  drop_short_texts:
+    name: drop_short_texts
 
 execution_order:
-  - columns
-  - missing_text
-  - urls
-  - url_source
-  - url_duplicates
-  - channels
-  - lists
-  - selected_columns
-  - chunks
-  - titles
-  - whitespace
-  - noise
-  - short_texts
+  - rename_columns
+  - drop_missing_text
+  - clean_urls
+  - drop_urls_off_source
+  - drop_duplicate_urls
+  - add_channels
+  - apply_lists
+  - select_columns
+  - split_into_chunks  # one row per message becomes one row per chunk
+  - prepend_titles
+  - collapse_whitespace
+  - remove_noise
+  - drop_short_texts

@@ -36,7 +36,7 @@ def test_run_writes_its_config_the_prepared_messages_and_what_each_step_did(
     assert (run_dir / "config.yaml").is_file()
     assert sorted(p.name for p in (run_dir / "snapshots").iterdir()) == [
         "00_input.parquet",
-        "09_chunks.parquet",
+        "09_split_into_chunks.parquet",
     ]
     assert messages["text"].tolist() == [
         "Prices rose again in the capital this week, officials said.",
@@ -54,19 +54,21 @@ def test_a_run_resumed_from_a_checkpoint_gives_the_output_of_an_unbroken_run(
     tmp_path, raw_path
 ):
     _run("run_name=whole", f"input.path={raw_path}")
-    order = "[columns,missing_text,urls,url_source,url_duplicates]"
+    order = "[rename_columns,drop_missing_text,clean_urls,drop_urls_off_source]"
     _run(
         "run_name=first", f"input.path={raw_path}", f"pipeline.execution_order={order}"
     )
     first = tmp_path / "runs" / "first"
+    # Make the short run look like one that died: its output becomes a checkpoint.
+    table = "checkpoints/04_drop_urls_off_source.parquet"
     (first / "checkpoint.json").write_text(
         (first / "checkpoint.json")
         .read_text("utf-8")
-        .replace("messages.parquet", "checkpoints/04_url_source.parquet"),
+        .replace("messages.parquet", table),
         encoding="utf-8",
     )
     (first / "checkpoints").mkdir(exist_ok=True)
-    (first / "messages.parquet").rename(first / "checkpoints" / "04_url_source.parquet")
+    (first / "messages.parquet").rename(first / table)
 
     _run("run_name=second", f"input.path={raw_path}", f"resume_from={first}")
 

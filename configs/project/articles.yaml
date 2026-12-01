@@ -8,7 +8,7 @@ input:
 
 pipeline:
   steps:
-    columns:
+    rename_columns:
       rename:
         doc_id: id
         source_domain: source

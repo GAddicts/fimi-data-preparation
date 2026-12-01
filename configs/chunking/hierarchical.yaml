@@ -2,8 +2,8 @@
 # Chunks at two sizes: every text is in the output once as coarse chunks and once as the
 # fine chunks they split into, each fine chunk naming its coarse one. No model.
 defaults:
-  - /steps/chunking/hierarchical@steps.chunks
+  - /steps/chunking/hierarchical@steps.split_into_chunks
 
 steps:
-  chunks:
-    name: chunks
+  split_into_chunks:
+    name: split_into_chunks

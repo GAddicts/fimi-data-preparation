@@ -64,7 +64,7 @@ def test_every_recipe_composes_and_runs_each_step_it_defines(recipe):
 def test_every_chunking_defines_the_chunks_step_of_the_recipes(chunking):
     pipeline = _shipped("default", chunking).pipeline
 
-    assert pipeline.steps["chunks"].kind == f"{chunking}_chunking"
+    assert pipeline.steps["split_into_chunks"].kind == f"{chunking}_chunking"
 
 
 @pytest.mark.parametrize("chunking", CHUNKINGS)
@@ -83,7 +83,7 @@ def test_every_project_names_its_columns_and_its_input_file(project):
         cfg = compose(config_name="run", overrides=[f"project={project}"])
 
     config = MainConfig.from_hydra(cfg)
-    columns: Any = config.pipeline.steps["columns"]
+    columns: Any = config.pipeline.steps["rename_columns"]
 
     assert (bool(columns.rename), config.input.path.is_absolute()) == (True, True)
 

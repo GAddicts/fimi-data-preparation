@@ -5,7 +5,7 @@
 defaults:
   - defaults/run@_here_
   - recipe: default  # which steps run, and in what order
-  - chunking: recursive  # how the `chunks` step splits texts
+  - chunking: recursive  # how the `split_into_chunks` step splits texts
   - project: articles
   - hydra: default
   - _self_

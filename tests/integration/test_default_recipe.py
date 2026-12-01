@@ -25,8 +25,8 @@ def _run(tmp_path, name):
                 f"run_name={name}",
                 "chunking=semantic",
                 f"input.path={tmp_path / 'raw.parquet'}",
-                "pipeline.steps.chunks.max_chunk_chars=260",
-                "pipeline.steps.chunks.show_progress=false",
+                "pipeline.steps.split_into_chunks.max_chunk_chars=260",
+                "pipeline.steps.split_into_chunks.show_progress=false",
             ],
         )
     run.main(cfg)
