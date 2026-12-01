@@ -56,6 +56,7 @@ def test_a_second_run_asks_only_for_the_texts_the_first_did_not_save(fake_llm, c
     assert first.table["translated_text"].tolist()[1] == "salut"
     assert first.facts["rows_failed"] == 1
     assert working.prompts == ["Translate the following text.\n\nTEXT: salut"]
+    assert failing.progress == ["translation 1/2", "translation 2/2"]
     assert second.table["translated_text"].tolist()[1] == "SALUT"
 
 

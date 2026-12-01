@@ -140,15 +140,11 @@ def test_from_config_builds_a_client_only_when_a_model_is_named():
     assert from_config(LLMConfig(model="gemini/m")) == LiteLLMClient(model="gemini/m")
 
 
-def test_on_answer_is_called_once_per_request_also_for_a_failed_one():
-    error = litellm.exceptions.RateLimitError("slow down", "anthropic", "m")
-    client, _ = _client({"a": error, "b": "{}"})
-    done: list[int] = []
+def test_a_progress_label_changes_neither_the_answers_nor_their_order(capsys):
+    client, _ = _client({str(i): f'{{"n": {i}}}' for i in range(5)})
+    prompts = [Prompt("s", str(i)) for i in range(5)]
 
-    client.call_tool(
-        [Prompt("s", "a"), Prompt("s", "b")],
-        tool=TOOL,
-        on_answer=lambda: done.append(1),
-    )
+    answers = client.call_tool(prompts, tool=TOOL, progress="translate 1/1")
 
-    assert done == [1, 1]
+    # Off a terminal, as here, the bar prints nothing.
+    assert (answers, capsys.readouterr().err) == ([{"n": i} for i in range(5)], "")

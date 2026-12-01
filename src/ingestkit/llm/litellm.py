@@ -9,6 +9,7 @@ from typing import Any
 
 import structlog
 from attrs import define, field
+lazy from tqdm.asyncio import tqdm
 
 from nuikit.errors import ConfigError
 
@@ -69,27 +70,29 @@ class LiteLLMClient:
         prompts: Sequence[Prompt],
         *,
         tool: Mapping[str, Any],
-        on_answer: Callable[[], object] | None = None,
+        progress: str | None = None,
     ) -> list[dict[str, Any] | None]:
-        return _run(self._call_all(prompts, tool=tool, on_answer=on_answer))
+        return _run(self._call_all(prompts, tool=tool, progress=progress))
 
     async def _call_all(
         self,
         prompts: Sequence[Prompt],
         *,
         tool: Mapping[str, Any],
-        on_answer: Callable[[], object] | None,
+        progress: str | None,
     ) -> list[dict[str, Any] | None]:
         limit = asyncio.Semaphore(self.max_concurrent_requests)
-
-        async def call(prompt: Prompt) -> dict[str, Any] | None:
-            try:
-                return await self._call(prompt, limit=limit, tool=tool)
-            finally:
-                if on_answer is not None:
-                    on_answer()
-
-        return list(await asyncio.gather(*(call(prompt) for prompt in prompts)))
+        calls = [self._call(prompt, limit=limit, tool=tool) for prompt in prompts]
+        # Answers come back in the order of the prompts, whichever finished first.
+        return list(
+            await tqdm.gather(
+                *calls,
+                desc=progress,
+                # None lets tqdm show the bar on a terminal only.
+                disable=None if progress else True,
+                leave=False,
+            )
+        )
 
     async def _call(
         self,
