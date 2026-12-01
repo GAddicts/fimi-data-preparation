@@ -1,0 +1,15 @@
+# Entry config of `ingestkit-run`: values set below change every run of this repo.
+# Every setting with its default: defaults/run.yaml (generated).
+defaults:
+  - defaults/run@_here_
+  - pipeline/recipe: default  # which steps run, and in what order
+  - hydra: default
+  - _self_
+
+input:
+  path: ${oc.env:PROJECT_ROOT}/data/raw_data.parquet
+
+llm:
+  model: ${oc.env:LLM_MODEL_NAME,null}
+  base_url: ${oc.env:LLM_BASE_URL,null}
+  api_key: ${oc.env:LLM_API_KEY,null}
