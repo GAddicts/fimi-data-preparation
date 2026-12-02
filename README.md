@@ -65,8 +65,9 @@ How the `split_into_chunks` step splits texts is a second choice, `chunking=<nam
 What each step kind does: [CONTRIBUTING.md](CONTRIBUTING.md#families).
 
 `make setup` installs every extra. What belongs to one data set is a third choice, `project=<name>`: the names of
-its columns, the columns to keep, its allowed and denied values, its input file. The one shipped, `articles`, reads the
-news articles of `data/articles_clean.parquet`; copy it for other data.
+its columns, the columns to keep, its allowed and denied values, its input file. Two are shipped: `articles` reads the
+news articles of `data/articles_clean.parquet`, and `exorde` the Exorde social media export, converted once with
+`uv run python scripts/exorde_to_parquet.py <export.zip> data/exorde.parquet`; copy one for other data.
 After chunking, `id` identifies a chunk and is the same in every run; `message_id` and `chunk_index` say where it
 came from.
 

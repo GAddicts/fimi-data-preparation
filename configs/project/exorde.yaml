@@ -1,0 +1,82 @@
+# @package _global_
+# The Exorde social media export, converted by scripts/exorde_to_parquet.py.
+input:
+  path: ${oc.env:PROJECT_ROOT}/data/exorde.parquet
+
+pipeline:
+  steps:
+    make_ids:
+      kind: template_normalizing
+      name: make_ids
+      template: "{domain}:{external_id}"
+      output_column: id
+
+    rename_columns:
+      rename:
+        domain: source
+        created_at: datetime
+
+    drop_duplicate_ids:
+      kind: duplicates_filtering
+      name: drop_duplicate_ids
+      subset: [id]
+      keep: first
+
+    drop_moderation_notices:
+      kind: query_filtering
+      name: drop_moderation_notices
+      query: >
+        ~text.str.contains("automatiquement supprimée", regex=False)
+        & ~text.str.contains("automatically removed", regex=False)
+
+    select_columns:
+      keep:
+        - id
+        - text
+        - title
+        - url
+        - source
+        - channel_url
+        - channel_name
+        - datetime
+        - collected_at
+        - language
+        - author
+        - external_parent_id
+        - doc_type
+        - likes
+        - comments
+        - shares
+        - views
+        - followers
+        - verified
+        - exorde_topic
+        - exorde_keywords
+
+    remove_noise:
+      hashtags: false
+
+    drop_short_texts:
+      keep_output: true
+
+    drop_duplicate_texts:
+      kind: duplicates_filtering
+      name: drop_duplicate_texts
+      subset: [text]
+      keep: first
+
+  execution_order:
+    - make_ids
+    - rename_columns
+    - drop_missing_text
+    - drop_duplicate_ids
+    - clean_urls
+    - drop_duplicate_urls
+    - add_channels
+    - drop_moderation_notices
+    - select_columns
+    - collapse_whitespace
+    - remove_noise
+    - drop_short_texts
+    - drop_duplicate_texts
+    - split_into_chunks
