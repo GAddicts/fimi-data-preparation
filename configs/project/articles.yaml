@@ -13,3 +13,30 @@ pipeline:
         doc_id: id
         source_domain: source
         published_at: datetime
+
+    fill_missing_texts:
+      kind: template_normalizing
+      name: fill_missing_texts
+      template: "{title}"
+      output_column: text
+      skip_query: text.notna() & (text.str.strip() != "")
+
+    clean_urls:
+      remove_by_source:
+        berliner-zeitung.de: ":443"
+
+  execution_order:
+    - rename_columns
+    - fill_missing_texts
+    - drop_missing_text
+    - clean_urls
+    - drop_urls_off_source
+    - drop_duplicate_urls
+    - add_channels
+    - apply_lists
+    - select_columns
+    - split_into_chunks
+    - prepend_titles
+    - collapse_whitespace
+    - remove_noise
+    - drop_short_texts

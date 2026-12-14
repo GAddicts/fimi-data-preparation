@@ -36,7 +36,7 @@ def test_run_writes_its_config_the_prepared_messages_and_what_each_step_did(
     assert (run_dir / "config.yaml").is_file()
     assert sorted(p.name for p in (run_dir / "snapshots").iterdir()) == [
         "00_input.parquet",
-        "09_split_into_chunks.parquet",
+        "10_split_into_chunks.parquet",
     ]
     assert messages["text"].tolist() == [
         "Prices rose again in the capital this week, officials said.",
@@ -46,7 +46,7 @@ def test_run_writes_its_config_the_prepared_messages_and_what_each_step_did(
     assert messages["message_id"].tolist() == [2, 3]
     assert {"datetime", "source"} <= set(messages.columns)
     assert [metadata["steps"][name]["rows_out"] for name in metadata["steps"]] == [
-        6, 5, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2,
+        6, 6, 6, 6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 2,
     ]  # fmt: skip
 
 
@@ -54,13 +54,16 @@ def test_a_run_resumed_from_a_checkpoint_gives_the_output_of_an_unbroken_run(
     tmp_path, raw_path
 ):
     _run("run_name=whole", f"input.path={raw_path}")
-    order = "[rename_columns,drop_missing_text,clean_urls,drop_urls_off_source]"
+    order = (
+        "[rename_columns,fill_missing_texts,drop_missing_text,clean_urls,"
+        "drop_urls_off_source]"
+    )
     _run(
         "run_name=first", f"input.path={raw_path}", f"pipeline.execution_order={order}"
     )
     first = tmp_path / "runs" / "first"
     # Make the short run look like one that died: its output becomes a checkpoint.
-    table = "checkpoints/04_drop_urls_off_source.parquet"
+    table = "checkpoints/05_drop_urls_off_source.parquet"
     (first / "checkpoint.json").write_text(
         (first / "checkpoint.json")
         .read_text("utf-8")
